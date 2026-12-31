@@ -361,7 +361,9 @@ function bounds({ maxCommands, maxCases = 32, endOn }: Bounds): ResolvedBounds {
   return { maxCommands, maxCases, endOn: Object.freeze(Array.from<string>(endOn)) };
 }
 
-type InstanceArgs<I, P extends Conformance> = [] extends Parameters<P> ? [] | [instance: I] : [instance: I];
+type InstanceArgs<I, P extends Conformance> = [P] extends [() => Promise<Boundary>]
+  ? [] | [instance: I]
+  : [instance: I];
 type Run<P extends Conformance> = RunOptions & Select<P>;
 type Adapter<P extends Conformance> = { readonly driver: CapabilitiesOf<P> };
 type Generate<P extends Conformance> = RunOptions & Adapter<P> & Plan<P>;

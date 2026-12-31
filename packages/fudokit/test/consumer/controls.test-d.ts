@@ -5,15 +5,22 @@ import { Guest, reservations } from './reservation.ts';
 
 const guest = Cases.for(Guest);
 
-// Infer supported controls per command without annotating setup.
+const pause = { command: 'Reserve', attempts: [1] } as const;
+export function bind<T extends { pause: typeof pause }>(controls: T) {
+  return guest.driver({ ...reservations, controls, supportedControls: ['pause'] });
+}
+
+declare const optional: { pause?: typeof pause };
+// Optional controls and numeric keys still belong to a particular command.
 guest.driver({
   ...reservations,
   controls: {
-    pause: { command: 'Reserve', attempts: [1] },
+    ...optional,
+    1: { command: 'Confirm', attempts: [1] },
     delay: { command: 'Confirm', attempts: [2], aim: 'Denied' },
     expire: { command: 'Confirm', attempts: [2], required: false },
   },
-  supportedControls: ['pause', 'delay'],
+  supportedControls: ['pause', 'delay', '1'],
   async setup({ signal }) {
     expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
     return {
@@ -24,7 +31,7 @@ guest.driver({
           return 'Held';
         },
         Confirm(ctx) {
-          expectTypeOf(ctx.control).toEqualTypeOf<'delay' | null>();
+          expectTypeOf(ctx.control).toEqualTypeOf<'delay' | '1' | null>();
           return 'Denied';
         },
       },
