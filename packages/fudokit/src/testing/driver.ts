@@ -49,17 +49,22 @@ type Handler<C, Reply, Name extends string> = C extends { payload: infer Payload
 
 export type ControlsOf<P extends Conformance> = Readonly<Record<string, Intervention<P>>>;
 
+// Wire keys are strings even when written as numeric properties in the adapter.
+type CommandsByControl<T extends Readonly<Record<string, Control>>> = {
+  [N in keyof T as `${N & (string | number)}`]-?: NonNullable<T[N]>['command'];
+};
+
 // A control can reach a handler only if preflight finds it in both the support list and the command's controls.
 // A widened support list cannot rule out keys hidden by a structural type.
 type ControlFor<T extends Readonly<Record<string, Control>>, S extends string, K extends string> = string extends S
   ? string
-  : S extends keyof T
-    ? K & T[S]['command'] extends never
+  : S extends keyof CommandsByControl<T>
+    ? K & CommandsByControl<T>[S] extends never
       ? never
       : S
     : S;
 
-type ControlNames<T> = T extends unknown ? `${keyof T & (string | number)}` : never;
+type ControlNames<T> = (keyof T & string) | (T extends unknown ? `${keyof T & (string | number)}` : never);
 
 type Handlers<P extends Conformance, T extends ControlsOf<P>, S extends string> = {
   readonly [C in Command<P> as C['name']]: Handler<C, Reply<P, C['name']>, ControlFor<T, S, C['name']>>;
