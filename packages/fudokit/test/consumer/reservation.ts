@@ -1,7 +1,7 @@
 import { Expr, Schema, Spec } from 'fudokit';
-import type { Driver } from 'fudokit/testing';
+import type { Cases } from 'fudokit/testing';
 
-export const Reservation = Spec.define('Reservation', {
+const Reservation = Spec.define('Reservation', {
   state: {
     phase: Schema.literals('idle', 'asking', 'pending', 'confirming', 'done'),
     owner: Schema.literals('free', 'mine', 'other', 'booked'),
@@ -89,6 +89,6 @@ export const reservations = {
       close: () => rooms.clear(),
     };
   },
-} satisfies Driver<typeof Guest>;
+} satisfies Cases.Driver<typeof Guest>;
 
 export const bookingBounds = { maxCommands: 2, maxCases: 2, endOn: ['Booked', 'Denied'] } as const;

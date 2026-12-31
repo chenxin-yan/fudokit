@@ -3,29 +3,31 @@ import { inspect } from 'node:util';
 
 import { Schema, Spec } from 'fudokit';
 import type { Checker } from 'fudokit';
-import { CaseError, assert, check, canonical, validate } from 'fudokit/testing';
-import type { Driver } from 'fudokit/testing';
+import { Cases } from 'fudokit/testing';
 import { expect, test } from 'vitest';
 
 import { pay, transactional } from './billing.ts';
-import { bounds, Client, Payment } from './payment.ts';
-import { bookingBounds, Guest, Reservation, reservations } from './reservation.ts';
+import { bounds, capabilities, Client, Payment } from './payment.ts';
+import { bookingBounds, Guest, reservations } from './reservation.ts';
 import { sqlitePayments } from './sqlite.ts';
 
 const saved = readFileSync(new URL('../fixtures/payment/scenario.json', import.meta.url), 'utf8');
 
 export function workflow(checker: Checker) {
-  const options = { checker, projection: Client, driver: sqlitePayments(transactional) };
+  const ctx = Cases.for(Client);
+  const adapter = sqlitePayments(transactional);
+  const suite = ctx.driver(adapter);
 
   test('payment retries', { timeout: 30_000 }, async ({ signal }) => {
-    await expect(assert(Payment(), { ...options, signal, generate: bounds })).resolves.toBeUndefined();
+    await expect(suite.assert({ checker, signal, ...bounds })).resolves.toBeUndefined();
   });
 
   test('reports a missing model obligation before opening the application', { timeout: 30_000 }, async ({ signal }) => {
     const Door = Spec.define('Door', {
+      input: Schema.boolean(),
       state: { open: Schema.boolean() },
-      rules: ({ open }) => [
-        Spec.init(open.eq(false)),
+      rules: ({ open }, initiallyOpen) => [
+        Spec.init(open.eq(initiallyOpen)),
         Spec.action('Close', { updates: [Spec.set(open, false)] }),
         Spec.reachable('Opens', open),
       ],
@@ -44,7 +46,9 @@ export function workflow(checker: Checker) {
         throw new Error('Must not open a session');
       },
     };
-    const checking = assert(Door(), { checker, projection, driver, signal, generate: { maxCommands: 1, maxCases: 1 } });
+    const checking = Cases.for(projection)
+      .driver(driver)
+      .assert({ checker, signal, maxCommands: 1, maxCases: 1 }, Door(false));
     await expect(checking).rejects.toThrow('Unreachable: Opens');
     await expect(checking).rejects.toMatchObject({
       report: { _tag: 'ModelFailed', cases: [] },
@@ -59,16 +63,16 @@ export function workflow(checker: Checker) {
     '$name',
     { timeout: 30_000 },
     async ({ scenario }, { signal }) => {
-      await expect(assert(Payment(), { ...options, signal, cases: [scenario] })).resolves.toBeUndefined();
+      await expect(suite.assert({ checker, signal, cases: [scenario] })).resolves.toBeUndefined();
     },
   );
 
   test('distinguishes invalid observations from an initial mismatch', { timeout: 30_000 }, async ({ signal }) => {
     let opened = 0;
-    const driver: Driver<typeof Client> = {
-      ...options.driver,
-      async setup(ctx) {
-        const session = await options.driver.setup(ctx);
+    const driver: Cases.Driver<typeof Client> = {
+      ...adapter,
+      async setup(options) {
+        const session = await adapter.setup(options);
         if (++opened === 1) {
           return session;
         }
@@ -81,7 +85,7 @@ export function workflow(checker: Checker) {
         };
       },
     };
-    const report = await check(Payment(), { ...options, signal, driver, cases: [saved, saved, saved] });
+    const report = await ctx.driver(driver).check({ checker, signal, cases: [saved, saved, saved] });
     expect(report).toMatchObject({
       _tag: 'InvalidInput',
       cases: [{ status: 'Matched' }, { status: 'Error' }, { status: 'Unattempted' }],
@@ -93,7 +97,7 @@ export function workflow(checker: Checker) {
       },
     });
     expect(report.cause).toBeInstanceOf(Spec.InputError);
-    expect(new CaseError(report).message).toMatch(
+    expect(new Cases.CaseError(report).message).toMatch(
       /Case 2 of 3 \(supplied\).*commits.*observation 2.*outside the observed domain.*1 case not attempted/su,
     );
 
@@ -101,8 +105,9 @@ export function workflow(checker: Checker) {
     if (!history) {
       throw new Error('Expected a completed first case');
     }
-    const invalid = await validate(Payment(), {
-      ...options,
+    const invalid = await ctx.validate({
+      checker,
+      driver: capabilities,
       signal,
       scenario: saved,
       history: { ...history, initial: { ...history.initial, receipt: 'private' } },
@@ -113,17 +118,18 @@ export function workflow(checker: Checker) {
       cause: { issues: [{ path: ['initial', 'receipt'] }] },
     });
     expect(invalid.cause).toBeInstanceOf(Spec.InputError);
-    const message = new CaseError(invalid).message;
+    const message = new Cases.CaseError(invalid).message;
     expect(message).toMatch(/Case 1 of 1.*receipt.*observation 0/u);
     expect(message).not.toContain('private');
 
-    const mismatch = await validate(Payment(), {
-      ...options,
+    const mismatch = await ctx.validate({
+      checker,
+      driver: capabilities,
       signal,
       scenario: saved,
       history: { ...history, initial: { ...history.initial, commits: 1, receipt: 'r1' } },
     });
-    const error = new CaseError(mismatch);
+    const error = new Cases.CaseError(mismatch);
     expect(error.message).toBe(
       'Case 1 of 1 (supplied): initial state mismatch at observation 0.\nSequence: Pay [dropReply] → Pay',
     );
@@ -135,15 +141,15 @@ export function workflow(checker: Checker) {
   });
 
   test('finds a split write, reproduces it and replays against the fix', { timeout: 60_000 }, async ({ signal }) => {
-    const broken = { ...options, signal, driver: sqlitePayments(pay) };
-    const report = await check(Payment(), { ...broken, generate: bounds });
+    const broken = ctx.driver(sqlitePayments(pay));
+    const report = await broken.check({ checker, signal, ...bounds });
     expect(report._tag).toBe('Mismatch');
     const failure = report.cases.find(result => result.status === 'Mismatch');
     if (!failure) {
       throw new Error('No mismatch to replay');
     }
     expect(failure.validation).toMatchObject({ index: 1 });
-    const error = new CaseError(report);
+    const error = new Cases.CaseError(report);
     expect(error.message).toBe(
       'Case 2 of 4 (generated): Pay mismatch at observation 1. Reported outcome: Interrupted.\n' +
         'Sequence: Pay [afterMutation] → Pay\n2 cases not attempted.\n' +
@@ -160,13 +166,14 @@ export function workflow(checker: Checker) {
       ['dropReply', null],
       [null, null],
     ]);
-    const rest = await check(Payment(), { ...broken, cases: remaining });
+    const rest = await broken.check({ checker, signal, cases: remaining });
     expect(rest._tag).toBe('Passed');
     expect(rest.cases.map(c => c.status)).toEqual(['Matched', 'Matched']);
     expect(rest.queries).toMatchObject({ generation: 0, history: 2 });
-    const cases = [canonical(failure.scenario)];
-    const replay = await check(Payment(), { ...broken, cases });
-    expect(replay.queries.generation).toBe(0);
+    const cases = [Cases.canonical(failure.scenario)];
+    const replay = await broken.check({ checker, signal, cases });
+    expect(replay.queries).toMatchObject({ model: 1, generation: 0, history: 1 });
+    expect(replay.generation).toBeUndefined();
     if (failure.validation?._tag !== 'Mismatch') {
       throw new Error('Expected the original mismatch');
     }
@@ -180,21 +187,25 @@ export function workflow(checker: Checker) {
       ...transactional(db, store, payment),
       id: 'unrelated',
     }));
-    const changed = await check(Payment(), { ...options, signal, driver: inconsistent, cases });
+    const changed = await ctx.driver(inconsistent).check({ checker, signal, cases });
     expect(changed.cases[0]?.validation).toMatchObject({ _tag: 'Mismatch', index: 2 });
-    expect(new CaseError(changed).message).toBe(
+    expect(new Cases.CaseError(changed).message).toBe(
       'Case 1 of 1 (supplied): Pay mismatch at observation 2. Reported outcome: Respond.\n' +
         'Sequence: Pay [afterMutation] → Pay',
     );
-    const fixed = await check(Payment(), { ...options, signal, cases });
+    const fixed = await suite.check({ checker, signal, cases });
     expect(fixed._tag).toBe('Passed');
     expect(fixed.cases[0]?.history?.attempts.map(a => a.observed.commits)).toEqual([0, 1]);
     expect(fixed.queries.generation).toBe(0);
   });
 
   test('accounts for the complete bounded input set and actual controls', { timeout: 30_000 }, async ({ signal }) => {
-    const report = await check(Payment(), { ...options, signal, generate: bounds });
+    const endOn = [...bounds.endOn];
+    const checking = suite.check({ checker, signal, maxCommands: bounds.maxCommands, endOn });
+    endOn.length = 0; // Reusing the caller's array must not change the selected scope.
+    const report = await checking;
     expect(report._tag).toBe('Passed');
+    expect(report.generation?.bounds).toEqual({ maxCommands: 2, maxCases: 32, endOn: ['Respond'] });
     expect(report.queries.model).toBe(1);
     expect(report.queries.generation).toBeLessThanOrEqual(5);
     expect(report.queries.history).toBe(4);
@@ -208,21 +219,17 @@ export function workflow(checker: Checker) {
   });
 
   test('missing control cannot reduce the suite to a pass', { timeout: 30_000 }, async ({ signal }) => {
-    const driver = { ...options.driver, supportedControls: ['afterMutation'] };
-    await expect(assert(Payment(), { ...options, driver, signal, generate: bounds })).rejects.toMatchObject({
+    const driver = { ...adapter, supportedControls: ['afterMutation'] };
+    await expect(ctx.driver(driver).assert({ checker, signal, ...bounds })).rejects.toMatchObject({
       name: 'CaseError',
       report: { _tag: 'Incomplete' },
     });
   });
 
   test('room hold and competing claim use the same suite API', { timeout: 30_000 }, async ({ signal }) => {
-    const report = await check(Reservation(), {
-      checker,
-      signal,
-      projection: Guest,
-      driver: reservations,
-      generate: bookingBounds,
-    });
+    const report = await Cases.for(Guest)
+      .driver(reservations)
+      .check({ checker, signal, ...bookingBounds });
     expect(report._tag).toBe('Passed');
     expect(report.cases.map(c => c.history?.attempts[1]?.observed.owner)).toEqual(['other', 'booked']);
     expect(report.cases.some(c => c.history?.attempts[1]?.fired === 'delay')).toBe(true);

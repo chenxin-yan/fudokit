@@ -1,11 +1,11 @@
 import { Schema, Spec } from 'fudokit';
 import { TlaTs } from 'fudokit/checker';
-import { CaseError, HistoryCheckError, ModelCheckError, validate } from 'fudokit/testing';
+import { Cases } from 'fudokit/testing';
 import { expect, it } from 'vite-plus/test';
 
 import recorded from '../fixtures/payment/history.json' with { type: 'json' };
 import scenario from '../fixtures/payment/scenario.json' with { type: 'json' };
-import { capabilities, Client, Payment } from './payment.ts';
+import { capabilities, Client } from './payment.ts';
 
 const checker = TlaTs.checker();
 
@@ -21,7 +21,7 @@ it.each(['reachability', 'progress'])('retains the counterexample when %s overfl
     ],
   });
   const result = Spec.check(Doubling(), { checker });
-  await expect(result).rejects.toBeInstanceOf(ModelCheckError);
+  await expect(result).rejects.toBeInstanceOf(Cases.ModelCheckError);
   await expect(result).rejects.toMatchObject({
     _tag: 'CheckerError',
     message: expect.stringContaining(kind === 'reachability' ? 'Three' : 'Big'),
@@ -42,10 +42,9 @@ function diagnose(target: string, fail: () => never, signal?: AbortSignal) {
   const attempts = recorded.attempts.map(a =>
     a.attempt === 2 ? { ...a, observed: { ...a.observed, commits: 2 } } : a,
   );
-  return validate(Payment(), {
+  return Cases.for(Client).validate({
     scenario: JSON.stringify(scenario),
     history: JSON.stringify({ ...recorded, attempts }),
-    projection: Client,
     driver: capabilities,
     signal,
     checker: {
@@ -70,13 +69,14 @@ it.each(['observation 1', 'request 2'])('retains only completed searches when %s
   });
   expect(report.cases[0]).not.toHaveProperty('validation');
   expect(report.cause).toBeInstanceOf(Spec.CheckerError);
+  const { HistoryCheckError } = Cases;
   if (!(report.cause instanceof HistoryCheckError)) {
     throw new Error('Expected a failed history diagnostic');
   }
   expect(report.cause.cause).toBe(failure);
   expect(report.cause.message).toContain(target);
   expect(JSON.stringify(report.cause)).not.toContain('partial');
-  expect(new CaseError(report).message).toBe(`Case 1 of 1 (supplied): Error: Failed to check ${target}`);
+  expect(new Cases.CaseError(report).message).toBe(`Case 1 of 1 (supplied): Error: Failed to check ${target}`);
   expect(report.cause.partial).toMatchObject({
     full: { _tag: 'Passed' },
     diagnostics,

@@ -1,5 +1,5 @@
 import { Expr, Schema, Spec } from 'fudokit';
-import type { CapabilitiesOf } from 'fudokit/testing';
+import type { Cases } from 'fudokit/testing';
 
 // Single-request contract for the interchange fixture. The client can ask to pay,
 // but it cannot choose the server's receipt or invoke a commit directly.
@@ -70,6 +70,6 @@ export const capabilities = {
     dropReply: { command: 'Pay', attempts: [1], aim: 'LostReply', required: false },
   },
   supportedControls: ['afterMutation', 'dropReply'],
-} as const satisfies CapabilitiesOf<typeof Client>;
+} as const satisfies Cases.CapabilitiesOf<typeof Client>;
 
 export const bounds = { maxCommands: 2, maxCases: 8, endOn: ['Respond'] } as const;

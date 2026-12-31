@@ -3,7 +3,8 @@ import { inspect } from 'node:util';
 import { expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { Schema, Spec } from '../../src/index.ts';
-import type { Driver, RuntimeDriver } from '../../src/testing/driver.ts';
+import type { Cases } from '../../src/testing.ts';
+import type { RuntimeDriver } from '../../src/testing/driver.ts';
 import { execute } from '../../src/testing/driver.ts';
 import { caseDiagnostic, mismatch } from '../../src/testing/mismatch.ts';
 import type { Prepared } from '../../src/testing/types.ts';
@@ -36,8 +37,8 @@ const Client = Spec.project(Store, {
   hidden: [],
   excluded: [],
 });
-type Adapter = Driver<typeof Client>;
-type Session = Awaited<ReturnType<Adapter['setup']>>;
+type Adapter = Cases.Driver<typeof Client>;
+type Session = Cases.SessionOf<typeof Client>;
 
 const scenario = {
   format: 'scenario/1',

@@ -34,11 +34,11 @@ export interface Generation {
 function validate(bounds: Bounds, boundary: Boundary) {
   for (const key of ['maxCommands', 'maxCases'] as const) {
     if (!Number.isSafeInteger(bounds[key]) || bounds[key] < 1) {
-      throw new InputError([{ path: ['generate', key], message: 'Expected a positive safe integer' }]);
+      throw new InputError([{ path: [key], message: 'Expected a positive safe integer' }]);
     }
   }
   if (bounds.maxCommands > 2_147_483_647) {
-    throw new InputError([{ path: ['generate', 'maxCommands'], message: 'Exceeds the checker integer range' }]);
+    throw new InputError([{ path: ['maxCommands'], message: 'Exceeds the checker integer range' }]);
   }
   const outcomes = new Set(
     Object.entries(boundary.outcomes).flatMap(([name, list]) => (list === 'atomic' ? [name] : list)),
@@ -48,7 +48,7 @@ function validate(bounds: Bounds, boundary: Boundary) {
     endOn !== undefined &&
     (!Array.isArray(endOn) || !endOn.length || endOn.some((name: string) => !outcomes.has(name)))
   ) {
-    throw new InputError([{ path: ['generate', 'endOn'], message: 'Expected a nonempty list of projected outcomes' }]);
+    throw new InputError([{ path: ['endOn'], message: 'Expected a nonempty list of projected outcomes' }]);
   }
 }
 

@@ -3,12 +3,12 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
+import type { ExternalSuite, Report } from './Cases.ts';
 import { CheckerError } from './Checker.ts';
 import { InvalidModel } from './model/domain.ts';
 import { InputError } from './Schema.ts';
-import { parse, scenarioId } from './testing.ts';
-import type { ExternalSuite, Report } from './testing.ts';
 import { caseDiagnostic } from './testing/mismatch.ts';
+import { parse, scenarioId } from './testing/wire.ts';
 
 function isSuite(value: unknown): value is { default: ExternalSuite } {
   return typeof value === 'object' && value !== null && 'default' in value && typeof value.default === 'function';
@@ -82,7 +82,7 @@ export async function run(path: string): Promise<void> {
     const replay = start(await receive()) ? [await receive()] : undefined;
     const suite: unknown = await import(pathToFileURL(path).href);
     if (!isSuite(suite)) {
-      throw new Error('Expected a default export from Cases.external');
+      throw new Error('Expected a default export from Cases.for(projection).external');
     }
     const report = await suite.default(
       async scenario => {

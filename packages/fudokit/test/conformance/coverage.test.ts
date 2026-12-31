@@ -1,8 +1,7 @@
 import { expect, it } from 'vite-plus/test';
 
 import { Expr, Schema, Spec } from '../../src/index.ts';
-import { CaseError, check, external, scenarioId } from '../../src/testing.ts';
-import type { Driver } from '../../src/testing.ts';
+import { Cases } from '../../src/testing.ts';
 import { conformance } from '../support/providers.ts';
 
 const Request = Spec.define('Request', {
@@ -22,10 +21,12 @@ const projection = Spec.project(Request, {
   hidden: [],
   excluded: [],
 });
-const driver: Driver<typeof projection> = {
-  revision: '1',
-  controls: { delay: { command: 'Send', attempts: [1], aim: 'Late' } },
-  supportedControls: ['delay'],
+const requests = Cases.for(projection);
+const capabilities = { revision: '1', supportedControls: ['delay'] };
+const delay = { command: 'Send', attempts: [1], aim: 'Late' } as const;
+const driver: Cases.Driver<typeof projection> = {
+  ...capabilities,
+  controls: { delay },
   setup() {
     return {
       commands: {
@@ -42,23 +43,19 @@ const driver: Driver<typeof projection> = {
     };
   },
 };
-const generate = { maxCommands: 1, maxCases: 2 };
+const bounds = { maxCommands: 1, maxCases: 2 };
 
 conformance('required control coverage', (_, checker) => {
   it('explains how to recover from a case limit before setup', async () => {
-    const report = await check(Request(), {
-      checker,
-      projection,
-      driver: {
-        ...driver,
-        setup(): never {
-          throw new Error('Must not open a session');
-        },
+    const suite = requests.driver({
+      ...driver,
+      setup(): never {
+        throw new Error('Must not open a session');
       },
-      generate: { maxCommands: 1, maxCases: 1 },
     });
+    const report = await suite.check({ checker, maxCommands: 1, maxCases: 1 });
     expect(report).toMatchObject({ _tag: 'Incomplete', cases: [], queries: { generation: 2, history: 0 } });
-    expect(new CaseError(report).message).toBe(
+    expect(new Cases.CaseError(report).message).toBe(
       'Incomplete: Found at least 2 distinct input sequences, exceeding maxCases=1. ' +
         'No cases ran. Increase maxCases or narrow the search with maxCommands or endOn.\n' +
         'Scope: maxCommands=1, maxCases=1.',
@@ -66,13 +63,13 @@ conformance('required control coverage', (_, checker) => {
   });
 
   it('requires the aimed outcome on the controlled attempt, not on replay', { timeout: 30_000 }, async ({ signal }) => {
-    const options = { checker, projection, driver, signal };
-    const report = await check(Request(), { ...options, generate });
+    const suite = requests.driver(driver);
+    const report = await suite.check({ checker, signal, ...bounds });
     expect(report.cases.map(c => c.status)).toEqual(['Matched', 'Matched']);
     expect(report._tag).toBe('Incomplete');
-    expect(new CaseError(report).message).toContain('delay');
+    expect(new Cases.CaseError(report).message).toContain('delay');
     expect(report.gaps).toEqual(['No verified attempt with control delay produced Late']);
-    const replay = await check(Request(), { ...options, cases: report.scenarios });
+    const replay = await suite.check({ checker, signal, cases: report.scenarios });
     expect(replay._tag).toBe('Passed');
     expect(replay.queries.generation).toBe(0);
   });
@@ -96,36 +93,32 @@ conformance('required control coverage', (_, checker) => {
       excluded: [],
       observeAt: 'after',
     });
-    const result = await check(Lease(), {
-      checker,
-      signal,
-      projection: client,
-      generate: { maxCommands: 2, maxCases: 2, endOn: ['Use'] },
-      driver: {
-        revision: '1',
-        controls: { pause: { command: 'Hold', attempts: [1], aim: 'Hold' } },
-        supportedControls: ['pause'],
-        setup() {
-          let expired = false;
-          return {
-            commands: {
-              Hold(ctx) {
-                if (ctx.control) {
-                  ctx.fired();
-                  expired = true;
-                }
-                return 'Hold' as const;
-              },
-              Use() {
-                return 'Use' as const;
-              },
+    const suite = Cases.for(client).driver({
+      revision: '1',
+      controls: { pause: { command: 'Hold', attempts: [1], aim: 'Hold' } },
+      supportedControls: ['pause'],
+      setup() {
+        let expired = false;
+        return {
+          commands: {
+            Hold(ctx) {
+              if (ctx.control) {
+                ctx.fired();
+                expired = true;
+              }
+              return 'Hold' as const;
             },
-            observe: result => ({ phase: !result ? 'free' : expired || result.outcome === 'Use' ? 'done' : 'held' }),
-            close() {},
-          };
-        },
-      } satisfies Driver<typeof client>,
+            Use() {
+              return 'Use' as const;
+            },
+          },
+          observe: result => ({ phase: !result ? 'free' : expired || result.outcome === 'Use' ? 'done' : 'held' }),
+          close() {},
+        };
+      },
     });
+    const result = await suite.check({ checker, signal, maxCommands: 2, endOn: ['Use'] });
+    expect(result.generation?.bounds.maxCases).toBe(32);
     expect(result._tag).toBe('Incomplete');
     expect(result.gaps).toHaveLength(1);
     expect(result.gaps[0]).toContain('request 2 unavailable');
@@ -135,11 +128,10 @@ conformance('required control coverage', (_, checker) => {
     'checks external outcomes when required is %s',
     { timeout: 30_000 },
     async (required, { signal }) => {
-      const suite = external(Request(), {
+      const suite = requests.external({
         checker,
-        projection,
-        generate,
-        driver: { ...driver, controls: { delay: { command: 'Send', attempts: [1], aim: 'Late', required } } },
+        ...bounds,
+        driver: { ...capabilities, controls: { delay: { ...delay, required } } },
       });
       const result = await suite(
         async input => {
@@ -150,7 +142,7 @@ conformance('required control coverage', (_, checker) => {
             instanceId,
             projectionId,
             revision,
-            scenarioId: scenarioId(scenario),
+            scenarioId: Cases.scenarioId(scenario),
             initial: { busy: false },
             attempts: [
               {
