@@ -17,6 +17,7 @@ export function mismatch({ steps }: Scenario, observation: number, outcome: stri
 
 interface Suite {
   readonly _tag: string;
+  readonly gaps: ReadonlyArray<string>;
   readonly generation?: { readonly bounds: Bounds };
   readonly cases: ReadonlyArray<{
     readonly status: string;
@@ -26,8 +27,8 @@ interface Suite {
   }>;
 }
 
-export function caseDiagnostic({ _tag, cases, generation }: Suite, detail: string) {
-  const status = _tag === 'Incomplete' ? 'Unavailable' : _tag === 'InvalidInput' ? 'Error' : _tag;
+export function caseDiagnostic({ _tag, cases, generation, gaps }: Suite, detail: string) {
+  const status = _tag === 'InvalidInput' ? 'Error' : _tag;
   const index = cases.findIndex(c => c.status === status);
   const result = cases[index];
   const lines = [];
@@ -37,9 +38,14 @@ export function caseDiagnostic({ _tag, cases, generation }: Suite, detail: strin
       const at = result.validation.index;
       const outcome = result.history?.attempts[at - 1]?.outcome;
       lines.push(`Case ${position}: ${mismatch(result.scenario, at, outcome)}`);
+    } else if (result.validation?._tag === 'Inconclusive' && result.validation.stop.reason === 'timeout') {
+      lines.push(`Case ${position}: Inconclusive: history check timed out. Consider increasing timeoutMs.`);
     } else {
       lines.push(`Case ${position}: ${detail}`);
     }
+  } else if ((_tag === 'Incomplete' || _tag === 'Inconclusive') && gaps.length) {
+    // Gaps can precede a later driver or checker failure. Only summarize them for a suite-wide stop.
+    lines.push(`${_tag}: ${gaps.join('\n')}`);
   } else {
     lines.push(detail);
   }

@@ -55,7 +55,7 @@ function diagnostic(report: Report) {
             : model.reason;
     return `Model ${model._tag}: ${obligation}`;
   }
-  return caseDiagnostic(report, report.gaps.join('; ') || `External suite: ${report._tag}`);
+  return caseDiagnostic(report, `External suite: ${report._tag}`);
 }
 
 // One trusted module per invocation. Neither wire artifacts nor stdin choose code to load.

@@ -1,9 +1,11 @@
+import { inspect } from 'node:util';
+
 import { expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { Schema, Spec } from '../../src/index.ts';
 import type { Driver, RuntimeDriver } from '../../src/testing/driver.ts';
 import { execute } from '../../src/testing/driver.ts';
-import { mismatch } from '../../src/testing/mismatch.ts';
+import { caseDiagnostic, mismatch } from '../../src/testing/mismatch.ts';
 import type { Prepared } from '../../src/testing/types.ts';
 import { scenarioId } from '../../src/testing/wire.ts';
 
@@ -57,6 +59,21 @@ it('names the failed command and distinguishes labels from sequence separators',
     String.raw`Confirm mismatch at observation 2. Reported outcome: "ok\n".
 Sequence: "Send → Retry" ["delay]\n"] → Confirm`,
   );
+});
+
+it('does not attribute an earlier unavailable request to a later failure', () => {
+  const message = caseDiagnostic(
+    {
+      _tag: 'Error',
+      gaps: ['Case 1, request 2 unavailable on observed branch'],
+      cases: [
+        { status: 'Unavailable', scenario },
+        { status: 'Error', scenario },
+      ],
+    },
+    'Driver failed',
+  );
+  expect(message).toBe('Case 2 of 2 (supplied): Driver failed');
 });
 
 async function run(setup: RuntimeDriver['setup'], signal = new AbortController().signal) {
@@ -293,10 +310,14 @@ it('fails on cleanup alone and still retains the complete record', async () => {
   const opened = session();
   const cleanup = new Error('busy');
   opened.close.mockRejectedValue(cleanup);
-  await expect(run(() => opened)).rejects.toMatchObject({
+  const result = run(() => opened);
+  await expect(result).rejects.toMatchObject({
     cause: cleanup,
     attempts: [{ attempt: 1 }, { attempt: 2 }],
   });
+  const rejection = await result.catch((error: unknown) => error);
+  expect(inspect(rejection, { depth: null })).not.toMatch(/payload|observed|initial/u);
+  expect(JSON.stringify(rejection)).not.toMatch(/payload|observed|initial/u);
   expect(opened.close).toHaveBeenCalledOnce();
 });
 

@@ -371,8 +371,8 @@ function diagnostic(report: Report) {
   const detail =
     report.cause instanceof CheckerError || (report._tag === 'InvalidInput' && report.cause instanceof ObservationError)
       ? report.cause.message
-      : report.gaps.join('; ');
-  return caseDiagnostic(report, `${report._tag}: ${detail || 'see report for evidence'}`);
+      : undefined;
+  return caseDiagnostic(report, `${report._tag}: ${detail ?? 'see report for evidence'}`);
 }
 
 export class CaseError extends Error {
