@@ -40,6 +40,12 @@ const adapter: Cases.Driver<typeof Client> = {
 // A downstream adapter package must be able to emit and re-import all these inferred types.
 export const ctx = Cases.for(Client);
 export const suite = ctx.driver(adapter);
+export const withControl = (required?: boolean) =>
+  ctx.driver({
+    ...adapter,
+    controls: { slow: { command: 'Set', attempts: [1], required } },
+    supportedControls: ['slow'],
+  });
 export const fixedSuite = fixed.driver(adapter);
 export const run = (checker: Checker) => fixedSuite.check({ checker, maxCommands: 1 });
 export const external = (checker: Checker) => ctx.external({ checker, driver, maxCommands: 1 }, Switch(false));
