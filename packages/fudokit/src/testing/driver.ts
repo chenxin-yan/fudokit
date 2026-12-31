@@ -207,6 +207,9 @@ export async function execute(
         : Object.assign(new Error(primary.message, { cause: signal.aborted ? signal.reason : primary.cause }), {
             _tag: 'DriverError',
           });
+    if (failure && cleanup) {
+      error.message += '; session close also failed';
+    }
     // Keep partial history available for inspection, not in console or test-runner diagnostics.
     Object.defineProperties(error, {
       initial: { value: initial },

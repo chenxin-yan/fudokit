@@ -297,7 +297,7 @@ it.each(['threw', 'rejected'])('retains application and secondary teardown error
   });
   opened.close.mockRejectedValue(cleanup);
   await expect(run(() => opened)).rejects.toMatchObject({
-    message: expect.stringContaining(mode),
+    message: expect.stringContaining(`${mode}; session close also failed`),
     cause: application,
     pending: { attempt: 1, control: 'delay', calls: 1 },
     cleanup: { cause: cleanup },
@@ -331,6 +331,7 @@ it.each([-1, 2_147_483_648])('stops before the next command on an invalid count 
   await expect(result).rejects.toMatchObject({
     issues: [{ path: ['attempts', 0, 'observed', 'count'] }],
     cause: expect.any(Spec.InputError),
+    message: expect.stringContaining('session close also failed'),
     initial: { count: 0 },
     attempts: [],
     pending: { attempt: 1, control: 'delay', calls: 1 },
