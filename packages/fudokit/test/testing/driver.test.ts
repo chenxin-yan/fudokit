@@ -53,8 +53,9 @@ it('names the failed command and distinguishes labels from sequence separators',
     { command: { name: 'Send → Retry', payload: 'private' }, control: 'delay]\n' },
     { command: { name: 'Confirm' }, control: null },
   ];
-  expect(mismatch(1, { ...scenario, steps }, 2)).toBe(
-    String.raw`Case 1: Confirm mismatch at observation 2. Sequence: "Send → Retry" ["delay]\n"] → Confirm`,
+  expect(mismatch({ ...scenario, steps }, 2, 'ok\n')).toBe(
+    String.raw`Confirm mismatch at observation 2. Reported outcome: "ok\n".
+Sequence: "Send → Retry" ["delay]\n"] → Confirm`,
   );
 });
 

@@ -8,7 +8,7 @@ import { InvalidModel } from './model/domain.ts';
 import { InputError } from './Schema.ts';
 import { parse, scenarioId } from './testing.ts';
 import type { ExternalSuite, Report } from './testing.ts';
-import { mismatch } from './testing/mismatch.ts';
+import { caseDiagnostic } from './testing/mismatch.ts';
 
 function isSuite(value: unknown): value is { default: ExternalSuite } {
   return typeof value === 'object' && value !== null && 'default' in value && typeof value.default === 'function';
@@ -41,7 +41,7 @@ function diagnostic(report: Report) {
     report.cause instanceof CheckerError ||
     (report.cause instanceof Error && report.cause.constructor === InvalidModel)
   ) {
-    return report.cause.message;
+    return caseDiagnostic(report, report.cause.message);
   }
   const model = report.model;
   if (model && model._tag !== 'Passed') {
@@ -55,15 +55,7 @@ function diagnostic(report: Report) {
             : model.reason;
     return `Model ${model._tag}: ${obligation}`;
   }
-  const index = report.cases.findIndex(c => c.status === report._tag);
-  const result = report.cases[index];
-  if (result?.validation?._tag === 'Mismatch') {
-    return mismatch(index + 1, result.scenario, result.validation.index);
-  }
-  if (report.gaps.length) {
-    return report.gaps.join('; ');
-  }
-  return index >= 0 ? `Case ${index + 1}: ${report._tag}` : `External suite: ${report._tag}`;
+  return caseDiagnostic(report, report.gaps.join('; ') || `External suite: ${report._tag}`);
 }
 
 // One trusted module per invocation. Neither wire artifacts nor stdin choose code to load.

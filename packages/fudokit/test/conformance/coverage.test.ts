@@ -45,6 +45,26 @@ const driver: Driver<typeof projection> = {
 const generate = { maxCommands: 1, maxCases: 2 };
 
 conformance('required control coverage', (_, checker) => {
+  it('explains how to recover from a case limit before setup', async () => {
+    const report = await check(Request(), {
+      checker,
+      projection,
+      driver: {
+        ...driver,
+        setup(): never {
+          throw new Error('Must not open a session');
+        },
+      },
+      generate: { maxCommands: 1, maxCases: 1 },
+    });
+    expect(report).toMatchObject({ _tag: 'Incomplete', cases: [], queries: { generation: 2, history: 0 } });
+    expect(new CaseError(report).message).toBe(
+      'Incomplete: Found at least 2 distinct input sequences, exceeding maxCases=1. ' +
+        'No cases ran. Increase maxCases or narrow the search with maxCommands or endOn.\n' +
+        'Scope: maxCommands=1, maxCases=1.',
+    );
+  });
+
   it('requires the aimed outcome on the controlled attempt, not on replay', { timeout: 30_000 }, async ({ signal }) => {
     const options = { checker, projection, driver, signal };
     const report = await check(Request(), { ...options, generate });
