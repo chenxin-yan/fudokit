@@ -48,7 +48,7 @@ export interface History extends Identity {
 export interface Control {
   readonly command: string;
   readonly attempts: ReadonlyArray<number>;
-  readonly aim?: string;
+  readonly aim?: string | undefined;
   readonly required?: boolean;
 }
 

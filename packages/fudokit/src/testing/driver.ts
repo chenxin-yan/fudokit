@@ -39,7 +39,7 @@ type Intervention<P extends Conformance> = Omit<Control, 'command' | 'aim'> &
     [K in Names<P>]: {
       readonly command: K;
       /** In generated runs, a required control must reach its aim on a verified attempt with that control. */
-      readonly aim?: Reply<P, K>;
+      readonly aim?: Reply<P, K> | undefined;
     };
   }[Names<P>];
 
