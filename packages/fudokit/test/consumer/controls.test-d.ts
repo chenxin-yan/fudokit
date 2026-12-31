@@ -41,6 +41,14 @@ guest.driver({
   supportedControls: ['delay', 'dleay'],
 });
 
+guest.driver({
+  revision: '1',
+  inputs: reservations.inputs,
+  // @ts-expect-error Supporting a literal control requires declaring it.
+  supportedControls: ['missing'],
+  setup: () => reservations.setup(),
+});
+
 // Keep broad driver annotations and dynamic support lists usable.
 const adapter: Cases.Driver<typeof Guest> = reservations;
 // A consumer must be able to emit a declaration for setup's inferred return type.

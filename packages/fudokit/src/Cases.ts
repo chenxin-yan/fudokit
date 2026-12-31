@@ -375,7 +375,9 @@ export interface Suite<I extends Instance, P extends Conformance> {
 
 export interface Projected<I extends Instance, P extends Conformance> {
   /** Connect an implementation without opening a session. */
-  driver<const T extends ControlsOf<P>, const S extends string>(driver: Driver<P, T, S>): Suite<I, P>;
+  driver<const T extends ControlsOf<P> = Record<never, never>, const S extends string = string>(
+    driver: Driver<P, T, S>,
+  ): Suite<I, P>;
   /** Derive portable inputs without opening application resources. */
   generate(options: Generate<P>, ...args: InstanceArgs<I, P>): Promise<Report<I>>;
   /** Check a supplied history without running the application. */
