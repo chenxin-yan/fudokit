@@ -372,7 +372,8 @@ function diagnostic(report: Report) {
     report.cause instanceof CheckerError || (report._tag === 'InvalidInput' && report.cause instanceof ObservationError)
       ? report.cause.message
       : undefined;
-  return caseDiagnostic(report, `${report._tag}: ${detail ?? 'see report for evidence'}`);
+  const fallback = report.cause === undefined ? 'see report for evidence' : 'see error.cause';
+  return caseDiagnostic(report, detail ?? fallback, `${report._tag}: `);
 }
 
 export class CaseError extends Error {

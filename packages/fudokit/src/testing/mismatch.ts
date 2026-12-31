@@ -27,7 +27,8 @@ interface Suite {
   }>;
 }
 
-export function caseDiagnostic({ _tag, cases, generation, gaps }: Suite, detail: string) {
+// Rust formats the verdict separately; the TypeScript assertion supplies its own prefix.
+export function caseDiagnostic({ _tag, cases, generation, gaps }: Suite, detail: string, prefix = '') {
   const status = _tag === 'InvalidInput' ? 'Error' : _tag;
   const index = cases.findIndex(c => c.status === status);
   const result = cases[index];
@@ -39,15 +40,15 @@ export function caseDiagnostic({ _tag, cases, generation, gaps }: Suite, detail:
       const outcome = result.history?.attempts[at - 1]?.outcome;
       lines.push(`Case ${position}: ${mismatch(result.scenario, at, outcome)}`);
     } else if (result.validation?._tag === 'Inconclusive' && result.validation.stop.reason === 'timeout') {
-      lines.push(`Case ${position}: Inconclusive: history check timed out. Consider increasing timeoutMs.`);
+      lines.push(`Case ${position}: ${prefix}history check timed out. Consider increasing timeoutMs.`);
     } else {
-      lines.push(`Case ${position}: ${detail}`);
+      lines.push(`Case ${position}: ${prefix}${detail}`);
     }
   } else if ((_tag === 'Incomplete' || _tag === 'Inconclusive') && gaps.length) {
     // Gaps can precede a later driver or checker failure. Only summarize them for a suite-wide stop.
-    lines.push(`${_tag}: ${gaps.join('\n')}`);
+    lines.push(`${prefix}${gaps.join('\n')}`);
   } else {
-    lines.push(detail);
+    lines.push(prefix + detail);
   }
   // A failed preflight may have prepared only a prefix of the supplied cases.
   if (result || _tag === 'Incomplete') {
