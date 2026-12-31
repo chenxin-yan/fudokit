@@ -6,7 +6,7 @@ import type { Boundary, Conformance, Outcomes } from './model/projection.ts';
 import { InputError } from './Schema.ts';
 import type { Report as ModelReport } from './Spec.ts';
 import { execute } from './testing/driver.ts';
-import type { Driver, RuntimeDriver, CapabilitiesOf, Outcome } from './testing/driver.ts';
+import type { Driver, RuntimeDriver, CapabilitiesOf, ControlsOf, Outcome } from './testing/driver.ts';
 import { generateCases } from './testing/generate.ts';
 import type { Generation } from './testing/generate.ts';
 import { validateHistory } from './testing/history.ts';
@@ -375,7 +375,7 @@ export interface Suite<I extends Instance, P extends Conformance> {
 
 export interface Projected<I extends Instance, P extends Conformance> {
   /** Connect an implementation without opening a session. */
-  driver(driver: Driver<P>): Suite<I, P>;
+  driver<const T extends ControlsOf<P>, const S extends string>(driver: Driver<P, T, S>): Suite<I, P>;
   /** Derive portable inputs without opening application resources. */
   generate(options: Generate<P>, ...args: InstanceArgs<I, P>): Promise<Report<I>>;
   /** Check a supplied history without running the application. */
