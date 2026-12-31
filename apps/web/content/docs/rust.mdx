@@ -36,22 +36,21 @@ Save [the payment model](/docs/testing#1-choose-a-conformance-projection) as `pa
 
 ```ts title="payment.external.ts"
 import { TlaTs } from 'fudokit/checker';
-import { external } from 'fudokit/testing';
+import { Cases } from 'fudokit/testing';
 
-import { bounds, capabilities, Client, Payment } from './payment.ts';
+import { bounds, capabilities, Client } from './payment.ts';
 
-export default external(Payment(), {
-  projection: Client,
+export default Cases.for(Client).external({
   driver: capabilities,
-  generate: bounds,
   checker: TlaTs.checker(),
+  ...bounds,
   timeoutMs: 30_000,
 });
 ```
 
 For [official TLC](/docs/tlc#official-tlc-reference-checker), set `TLA2TOOLS_JAR` to a trusted JAR and replace `TlaTs` with `Tlc` in the import and checker call.
 
-`driver` here is a static `CapabilitiesOf<typeof Client>` object (`revision`, `inputs`, `controls`, `supportedControls`). No TypeScript application `setup` function is needed.
+`driver` here is a static `Cases.CapabilitiesOf<typeof Client>` object (`revision`, `inputs`, `controls`, `supportedControls`). No TypeScript application `setup` function is needed. Because `Payment` takes no model input, `.external(...)` omits the second argument; for a parameterized specification, pass a matching instance or prebuilt snapshot as the second argument.
 
 Do not write to `stdout` (for example, with `console.log`) from the spec module; the local bridge uses `stdout` exclusively for NDJSON frames.
 
@@ -326,7 +325,7 @@ assert_eq!(report.queries.generation, 0);
 report.ensure_passed()?;
 ```
 
-- **If you use `fudokit::run` offline without Node**, validate `history.to_json()?` with `Cases.validate` in TypeScript, or assert the returned `History` evidence explicitly (initial observation, outcomes, fired controls, and observations, or an exact comparison against a model-validated `history/1` fixture):
+- **If you use `fudokit::run` offline without Node**, validate `history.to_json()?` with `Cases.for(Client).validate(...)` in TypeScript, or assert the returned `History` evidence explicitly (initial observation, outcomes, fired controls, and observations, or an exact comparison against a model-validated `history/1` fixture):
 
 ```rust
 use fudokit::{Identity, Result, run};
@@ -338,7 +337,7 @@ let expected = Identity::from_scenario(SCENARIO)?;
 let history = run::<Payments>(SCENARIO, &expected).await?;
 
 // Ok(history) is NOT a model verdict. Check the recorded evidence explicitly,
-// or pass history.to_json()? to Cases.validate in TypeScript.
+// or pass history.to_json()? to Cases.for(Client).validate(...) in TypeScript.
 assert_eq!(history.initial["commits"], 0);
 assert_eq!(history.initial["receipt"], "none");
 assert_eq!(history.initial["reply"], "none");
@@ -366,12 +365,13 @@ let json = history.to_json()?;
 
 ### Integrate any other language without the Node bridge
 
-For Go, Python, Java, or any other runtime, split generation and validation in TypeScript using `Cases.generate` and `Cases.validate` from `fudokit/testing` (both resolve a `Report`, so check `report._tag === 'Passed'`):
+For Go, Python, Java, or any other runtime, split generation and validation in TypeScript using `Cases.for(projection)` from `fudokit/testing` (`generate` and `validate` both resolve a `Cases.Report`, so check `report._tag === 'Passed'`):
 
-1. Call `Cases.generate(instance, { checker, projection, driver: capabilities, generate: bounds })` to derive `scenario/1` artifacts without opening any application session.
-2. Serialize each scenario with `Cases.canonical(scenario)` and pass it to a trusted test runner in your target language.
-3. Have that runner execute the steps and emit a `history/1` JSON document.
-4. Call `Cases.validate(instance, { checker, projection, driver: capabilities, scenario, history })` in TypeScript to check the observed history against the model.
+1. Bind the projection once with `const ctx = Cases.for(projection)`.
+2. Call `ctx.generate({ checker, driver: capabilities, maxCommands })` (passing a matching `instance` as the second argument for a parameterized spec) to derive `scenario/1` artifacts without opening any application session.
+3. Serialize each scenario with `Cases.canonical(scenario)` and pass it to a trusted test runner in your target language.
+4. Have that runner execute the steps and emit a `history/1` JSON document.
+5. Call `ctx.validate({ checker, driver: capabilities, scenario, history })` (with `instance` as the second argument if parameterized) in TypeScript to check the observed history against the model.
 
 See [Portable artifacts](/docs/artifacts) for the exact `scenario/1` and `history/1` wire schemas, and the standalone [payment interchange fixture](https://github.com/chenxin-yan/fudokit/blob/main/packages/fudokit/test/fixtures/payment/README.md) for a minimal Rust binary that consumes `scenario/1` on `stdin` and writes `history/1` on `stdout` without the `fudokit` crate.
 

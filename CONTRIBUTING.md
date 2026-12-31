@@ -27,7 +27,7 @@ pnpm verify:packages  # requires Java 21 and exported TLA2TOOLS_JAR; packed tarb
 
 ### Library layout
 
-In [`packages/fudokit/src`](packages/fudokit/src), `index.ts` exposes the `Expr`, `Schema` and `Spec` namespaces and the `Checker` type. Named imports are available from `fudokit/expr`, `fudokit/schema` and `fudokit/spec`. `checker-public.ts` is the single `fudokit/checker` entry point, exporting `Tlc`, `TlaTs`, `Checker` and `CheckerError`. `testing.ts` is the `fudokit/testing` entry point for implementation testing and portable artifacts, and `bridge.ts` is the `fudokit/testing/bridge` entry point for running external-language adapters over stdio. Keep Node, test and JVM dependencies out of the authoring entry points.
+In [`packages/fudokit/src`](packages/fudokit/src), `index.ts` exposes the `Expr`, `Schema` and `Spec` namespaces and the `Checker` type. Named imports are available from `fudokit/expr`, `fudokit/schema` and `fudokit/spec`. `checker-public.ts` is the single `fudokit/checker` entry point, exporting `Tlc`, `TlaTs`, `Checker` and `CheckerError`. `testing.ts` is the `fudokit/testing` entry point (exporting the `Cases` namespace) for implementation testing and portable artifacts, and `bridge.ts` is the `fudokit/testing/bridge` entry point for running external-language adapters over stdio. Keep Node, test and JVM dependencies out of the authoring entry points.
 
 - `model/` builds and validates the symbolic model, private fragment state, and decode-only or conformance projections.
 - `tla/` translates that model into TLA+ and a configuration for each query.
@@ -35,7 +35,7 @@ In [`packages/fudokit/src`](packages/fudokit/src), `index.ts` exposes the `Expr`
 - `tla-ts/` runs the Java-free TLA-ts worker (backed by the optional `tla@0.0.24` peer) and decodes its output into a query result.
 - `verification/` runs queries through `Checker` and selects the overall verdict and evidence. A provider reports what happened in one run; it does not decide whether the whole spec passed.
 - `testing/` implements v1 portable wire parsing and canonical SHA-256 identities (`scenario/1`, `history/1`, `model-evidence/1`), bounded case generation, driver execution and constrained history validation.
-- `bridge.ts` connects `Cases.external` suites to external adapter processes over stdio (`run/1` and `report/1`).
+- `bridge.ts` connects `Cases.for(projection).external(...)` suites to external adapter processes over stdio (`run/1` and `report/1`).
 - [`crates/fudokit`](crates/fudokit) implements the Rust adapter crate (`src/lib.rs`, `src/runner.rs`, `src/wire.rs`) that drives Rust implementations against FudoKit models and replays portable scenarios natively.
 
 ### Web
@@ -110,7 +110,7 @@ Run `pnpm test` locally without Java to exercise TLA-ts (`tla@0.0.24`, installed
 
 To run the TLC integration, consumer implementation and live Rust bridge suites too, install Java 21 and set `TLA2TOOLS_JAR` to the absolute path of a [trusted JAR](apps/web/content/docs/tlc.mdx#official-tlc-reference-checker). Set `TLC_JAVA` if `java` on your `PATH` is not Java 21.
 
-**Upgrading from FudoKit 0.1.0?** Its TLC build (`2026.12.16.022133`) can pass ordinary checks but fails the [fair-cycle test](packages/fudokit/test/verification/tlc.test.ts) with `Invalid TLC liveness loop`. Point `TLA2TOOLS_JAR` at [the build CI uses](.github/actions/setup-tlc/action.yml) (`2026.12.24.201134`) or another build with the [upstream fix](https://github.com/tlaplus/tlaplus/issues/1559). Only CI pins an exact build.
+Use [the TLC build CI runs](.github/actions/setup-tlc/action.yml) (`2026.12.24.201134`) or another build with the [fair-cycle fix](https://github.com/tlaplus/tlaplus/issues/1559); older builds can pass ordinary checks but fail the [fair-cycle test](packages/fudokit/test/verification/tlc.test.ts) with `Invalid TLC liveness loop`. Only CI pins an exact build.
 
 When updating the CI fixture, verify the upstream extension archive and extracted JAR checksums independently and run both provider suites, the live Rust bridge and the packed consumers.
 

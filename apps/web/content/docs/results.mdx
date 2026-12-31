@@ -51,24 +51,24 @@ Narrow a caught value with `instanceof`. For example, `error instanceof Spec.Ver
 
 ## Implementation suite verdicts
 
-Unlike `Spec.check`, `Cases.check`, `Cases.generate`, `Cases.validate` and suites created with `Cases.external` from `fudokit/testing` resolve with a `Report` instead of rejecting on input, driver, checker or cancellation failures. For example, a missing Java executable, missing TLC JAR or missing/wrong `tla@0.0.24` installation resolves as `_tag: 'Error'` with `report.cause` set to `Spec.CheckerError`. Inspect `report._tag` for the eight suite verdicts:
+Unlike `Spec.check`, `suite.check`, `ctx.generate`, `ctx.validate` and suites created with `ctx.external` from `Cases.for(projection)` resolve with a `Cases.Report` instead of rejecting on input, driver, checker or cancellation failures. For example, a missing Java executable, missing TLC JAR or missing/wrong `tla@0.0.24` installation resolves as `_tag: 'Error'` with `report.cause` set to `Spec.CheckerError`. Inspect `report._tag` for the eight suite verdicts:
 
-| `_tag`         | What to inspect                                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Passed`       | The model passed, all cases were authorized without gaps and every executed history matched the model.                                       |
-| `Mismatch`     | A case broke the model. Inspect its `validation.index`, `validation.reason`, `validation.observed` and `validation.previous`.                |
-| `Incomplete`   | Generation was empty or truncated, a required aim was missed, a control was unsupported or a request was unavailable. Inspect `report.gaps`. |
-| `Inconclusive` | Model checking, generation or history validation stopped without a verdict, such as a per-query timeout.                                     |
-| `ModelFailed`  | The initial model check returned `Violation`, `Deadlock` or `Unreachable`. Inspect `report.model`.                                           |
-| `InvalidInput` | Invalid arguments, model, projection, capabilities, scenario or history (`InputError` or `InvalidModel`). Inspect `report.cause`.            |
-| `Error`        | A checker, driver, observation, cleanup or unexpected runtime failure occurred. Inspect `report.cause`.                                      |
-| `Cancelled`    | The caller's `AbortSignal` fired during the run. Inspect `report.cause`.                                                                     |
+| `_tag`         | What to inspect                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Passed`       | The model passed, all cases were authorized without gaps and every executed history matched the model.                                                                                 |
+| `Mismatch`     | A case broke the model. Inspect its `validation.index`, `validation.reason`, `validation.observed` and `validation.previous`.                                                          |
+| `Incomplete`   | Generation was empty or exceeded `maxCases` (default `32`) before `setup()`, a required aim was missed, a control was unsupported or a request was unavailable. Inspect `report.gaps`. |
+| `Inconclusive` | Model checking, generation or history validation stopped without a verdict, such as a per-query timeout.                                                                               |
+| `ModelFailed`  | The initial model check returned `Violation`, `Deadlock` or `Unreachable`. Inspect `report.model`.                                                                                     |
+| `InvalidInput` | Invalid arguments, model, projection, capabilities, wrong instance owner, scenario or history (`InputError` or `InvalidModel`). Inspect `report.cause`.                                |
+| `Error`        | A checker, driver, observation, cleanup or unexpected runtime failure occurred. Inspect `report.cause`.                                                                                |
+| `Cancelled`    | The caller's `AbortSignal` fired during the run. Inspect `report.cause`.                                                                                                               |
 
 Each entry in `report.cases` pairs a `scenario` with its `status` and, when available, `history` and `validation`:
 
 | `status`       | Meaning                                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Unattempted`  | Preflighted and queued, not executed (for example during `Cases.generate` or after an earlier stop).                 |
+| `Unattempted`  | Preflighted and queued, not executed (for example during `ctx.generate` or after an earlier stop).                   |
 | `Matched`      | Observed history matches a valid model path (`validation.witness`).                                                  |
 | `Mismatch`     | Initial state (`reason: 'initial'`, `index: 0`) or later attempt (`reason: 'outcome-or-observation'`) did not match. |
 | `Inconclusive` | History validation stopped before confirming a match or mismatch (`validation.stop`).                                |
@@ -88,6 +88,6 @@ Keep three edge cases in mind when branching on suite reports:
 - **Localization failures**: if a checker query fails while locating the first mismatch, the suite reports `Error`. For a `Cases.HistoryCheckError`, `error.partial` contains the full search and completed diagnostic queries, not a confirmed mismatch index.
 - **Explicit narrowing**: check optional fields such as `report.model` and `result.validation` directly — TypeScript does not automatically narrow them from `report._tag` or `result.status`.
 
-`Cases.assert` accepts only `Passed`. Otherwise it throws `Cases.CaseError` with `error.report` and `error.cause` without rerunning the checker. For a mismatch, the message identifies the case, observation index and command sequence, including controls. It omits payloads and observed values. Inspect `error.report` locally for those details. For `InvalidInput`, `Error` or `Cancelled`, check `error.cause`.
+`suite.assert` accepts only `Passed`. Otherwise it throws `Cases.CaseError` with `error.report` and `error.cause` without rerunning the checker. For a mismatch, the message reports the selected scope, case position, command and control sequence, reported outcome, first mismatch index, and remaining unattempted count where known — along with limits and recovery hints — while omitting raw payloads and observed values. Inspect `error.report` locally for full histories and evidence. For `InvalidInput`, `Error` or `Cancelled`, check `error.cause`.
 
 See [Test an implementation](/docs/testing).

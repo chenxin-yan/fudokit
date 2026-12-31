@@ -5,15 +5,15 @@ description: Look up the entry points, model builders, projections and testing o
 
 Authoring entry points are runtime-agnostic. Running model checks and implementation suites requires Node.js.
 
-| Entry point              | Runtime | Contents                                                                                             |
-| ------------------------ | ------- | ---------------------------------------------------------------------------------------------------- |
-| `fudokit`                | Any JS  | `Spec`, `Schema`, `Expr` and checker result types                                                    |
-| `fudokit/spec`           | Any JS  | Named `Spec` exports                                                                                 |
-| `fudokit/schema`         | Any JS  | Named `Schema` exports                                                                               |
-| `fudokit/expr`           | Any JS  | Named `Expr` exports (`and`, `or`, `not`, `implies`, `range`, `value`)                               |
-| `fudokit/checker`        | Node.js | `Tlc`, `TlaTs`, `Checker`, `CheckerError`, `CheckOptions`, `Evidence`, `QueryResult`, `Step`, `Loop` |
-| `fudokit/testing`        | Node.js | Conformance suites, history validation, external suites and portable v1 artifact helpers             |
-| `fudokit/testing/bridge` | Node.js | NDJSON stdin/stdout bridge (`run`) for out-of-process adapters                                       |
+| Entry point              | Runtime | Contents                                                                                                       |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `fudokit`                | Any JS  | `Spec`, `Schema`, `Expr` and checker result types                                                              |
+| `fudokit/spec`           | Any JS  | Named `Spec` exports                                                                                           |
+| `fudokit/schema`         | Any JS  | Named `Schema` exports                                                                                         |
+| `fudokit/expr`           | Any JS  | Named `Expr` exports (`and`, `or`, `not`, `implies`, `range`, `value`)                                         |
+| `fudokit/checker`        | Node.js | `Tlc`, `TlaTs`, `Checker`, `CheckerError`, `CheckOptions`, `Evidence`, `QueryResult`, `Step`, `Loop`           |
+| `fudokit/testing`        | Node.js | `Cases` namespace for conformance suites, history validation, external suites and portable v1 artifact helpers |
+| `fudokit/testing/bridge` | Node.js | NDJSON stdin/stdout bridge (`run`) for out-of-process adapters                                                 |
 
 The `fudokit/checker` entry point imports Node.js APIs eagerly, while engine execution is lazy: calling `Tlc.checker()` or `TlaTs.checker()` does not open the JAR, spawn Java or start a worker until a check runs. Authoring entry points (`fudokit`, `fudokit/spec`, `fudokit/schema`, `fudokit/expr`) remain separate and import no Node.js APIs.
 
@@ -116,28 +116,38 @@ Every action in the concrete model instance must belong to exactly one role. Con
 
 ## Implementation testing
 
-Import `* as Cases from 'fudokit/testing'` to generate cases, drive TypeScript implementations, validate histories and work with portable v1 artifacts. See [Test an implementation](/docs/testing), [Portable artifacts](/docs/artifacts) and [Implementation suite verdicts](/docs/results#implementation-suite-verdicts).
+Use `import { Cases } from 'fudokit/testing'` to bind a conformance projection, drive TypeScript implementations, validate histories and work with portable v1 artifacts. `fudokit/testing` exports only the `Cases` namespace. See [Test an implementation](/docs/testing), [Portable artifacts](/docs/artifacts) and [Implementation suite verdicts](/docs/results#implementation-suite-verdicts).
 
-| Call or class                             | Meaning                                                                                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `await Cases.check(instance, options)`    | Check the model, generate or replay cases through a `Driver`, validate histories and return a `Report`                                |
-| `await Cases.assert(instance, options)`   | Call `check` and throw `Cases.CaseError` if `report._tag !== 'Passed'`                                                                |
-| `await Cases.generate(instance, options)` | Check the model and derive bounded `scenario/1` cases from static capabilities without running a driver                               |
-| `await Cases.validate(instance, options)` | Check the model and validate an external `scenario` and `history` (`history/1`) without replaying                                     |
-| `Cases.external(instance, options)`       | Return an `ExternalSuite` callback accepting `Exchange` (`(scenario, signal) => Promise<string \| Uint8Array>`) for custom transports |
-| `Cases.CaseError`                         | Error thrown by `assert`, exposing `report` and `cause`                                                                               |
-| `Cases.canonical(value)`                  | Serialize portable JSON (safe integers only) in RFC 8785 canonical order                                                              |
-| `Cases.parse(data)`                       | Parse strict UTF-8 JSON (`string` or `Uint8Array`) without BOM, duplicate keys or trailing data                                       |
-| `Cases.scenarioId(scenario)`              | Compute the SHA-256 digest of a canonical `scenario/1` document                                                                       |
-| `Cases.modelEvidence(built, source)`      | Build an opt-in `model-evidence/1` document with private model trace data                                                             |
-| `Cases.readModelEvidence(data, built)`    | Validate the shape and identity of a `model-evidence/1` document                                                                      |
+Bind a projection once with `const ctx = Cases.for(projection)`, then call `const suite = ctx.driver(adapter)` to bind a driver without opening a session:
 
-Key exported types from `fudokit/testing` include `Driver`, `CapabilitiesOf`, `Context`, `Bounds`, `Scenario`, `History`, `ModelEvidence`, `Generation`, `Validation`, `Result`, `Report`, `Exchange` and `ExternalSuite`.
+- **Instance argument**: for parameterless specifications, omit the second `instance` argument (a fresh instance is created per call) or pass an explicit instance or snapshot from `await Spec.build(...)`. For parameterized specifications, always pass a matching instance or built snapshot as the second argument — never raw model input. Wrong ownership is rejected before `setup()` runs.
+- **Generation options**: pass `{ checker, maxCommands, maxCases?, endOn?, signal?, timeoutMs? }` directly. `maxCases` defaults to `32` as an overridable safety limit; `endOn` is an optional nonempty readonly array of modeled outcomes selecting eligible inputs, not restricting live outcomes or stopping execution.
+- **Replay options**: pass `{ checker, cases, signal?, timeoutMs? }` with a nonempty `cases` array (`Cases.Scenario | string | Uint8Array`) instead of generation options.
 
-For shared test helpers, `fudokit/testing` exports types for parsed data (`Json`), scenario steps (`Input`), history entries (`Attempt`) and localization evidence (`Diagnostic`). See [Results](/docs/results) for partial checker errors.
+| Call or class                             | Meaning                                                                                                                                             |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Cases.for(projection)`                   | Bind a conformance projection and return a context (`ctx`) with `.driver`, `.generate`, `.validate` and `.external`                                 |
+| `ctx.driver(adapter)`                     | Bind a `Cases.Driver<P>` without opening a session and return a `suite` with `.check` and `.assert`                                                 |
+| `await suite.check(options[, instance])`  | Check the model, generate (`maxCommands`, …) or replay (`cases`) through the driver, validate histories and return a `Cases.Report`                 |
+| `await suite.assert(options[, instance])` | Call `check` and throw `Cases.CaseError` if `report._tag !== 'Passed'`                                                                              |
+| `await ctx.generate(options[, instance])` | Check the model and derive bounded `scenario/1` cases from `{ checker, driver: capabilities, maxCommands, maxCases?, endOn?, signal?, timeoutMs? }` |
+| `await ctx.validate(options[, instance])` | Check the model and validate an external `{ checker, driver: capabilities, scenario, history, signal?, timeoutMs? }` without replaying              |
+| `ctx.external(options[, instance])`       | Return a `Cases.ExternalSuite` callback accepting `Cases.Exchange` (`(scenario, signal) => Promise<string \| Uint8Array>`) from static capabilities |
+| `Cases.CaseError`                         | Error thrown by `suite.assert`, exposing `report` and `cause`                                                                                       |
+| `Cases.HistoryCheckError`                 | Partial failure error when a checker query fails during mismatch localization (`error.partial`)                                                     |
+| `Cases.ModelCheckError`                   | Partial failure error when a later model-check query fails (`error.partial`)                                                                        |
+| `Cases.canonical(value)`                  | Serialize portable JSON (safe integers only) in RFC 8785 canonical order                                                                            |
+| `Cases.parse(data)`                       | Parse strict UTF-8 JSON (`string` or `Uint8Array`) without BOM, duplicate keys or trailing data                                                     |
+| `Cases.scenarioId(scenario)`              | Compute the SHA-256 digest of a canonical `scenario/1` document                                                                                     |
+| `Cases.modelEvidence(built, source)`      | Build an opt-in `model-evidence/1` document with private model trace data                                                                           |
+| `Cases.readModelEvidence(data, built)`    | Validate the shape and identity of a `model-evidence/1` document                                                                                    |
+
+Key types under the `Cases` namespace include `Cases.Driver<P>`, `Cases.SessionOf<P>` (the awaited return type of `setup` to localize type errors in session factories), `Cases.CapabilitiesOf<P>`, `Cases.Context`, `Cases.Bounds` (`maxCases` optional), `Cases.Scenario`, `Cases.History`, `Cases.ModelEvidence`, `Cases.Generation`, `Cases.Validation`, `Cases.Result`, `Cases.Report`, `Cases.Exchange` and `Cases.ExternalSuite`.
+
+For shared test helpers, `Cases` also provides types for parsed data (`Cases.Json`), scenario steps (`Cases.Input`), history entries (`Cases.Attempt`) and localization evidence (`Cases.Diagnostic`). See [Results](/docs/results) for partial checker errors.
 
 For out-of-process adapters such as Rust ([Rust adapter](/docs/rust)), `fudokit/testing/bridge` exports:
 
-| Call              | Meaning                                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `await run(path)` | Read `run/1` (and a following `scenario/1` when `replay: true`) from stdin, load the default `ExternalSuite` from `path`, send preflight `scenario/1` frames and `plan-end/1`, exchange `execute/1` and `history/1` per case, and write `report/1` to stdout |
+| Call              | Meaning                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `await run(path)` | Read `run/1` (and a following `scenario/1` when `replay: true`) from stdin, load the default `Cases.ExternalSuite` from `path` (`Cases.for(projection).external(...)`), send preflight `scenario/1` frames and `plan-end/1`, exchange `execute/1` and `history/1` per case, and write `report/1` to stdout |
