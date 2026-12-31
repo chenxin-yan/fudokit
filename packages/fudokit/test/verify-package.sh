@@ -49,7 +49,7 @@ pnpm --filter fudokit deploy --optional --ignore-scripts --frozen-lockfile "$con
     ./node_modules/.bin/tsc --ignoreConfig --noEmit --strict --allowImportingTsExtensions --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" consumer/*.ts
     # Exported rule and testing helpers must be nameable outside the package, and readable by a second consumer.
     # Keep imports from one public entry point from masking a missing type export in another.
-    for fixture in rules testing forward.test-d; do
+    for fixture in rules testing cases.test-d forward.test-d; do
       ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --declaration --emitDeclarationOnly --allowImportingTsExtensions "$fixture.ts"
       ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --noEmit "$fixture.d.ts"
     done
