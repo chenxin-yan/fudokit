@@ -116,7 +116,7 @@ Every action in the concrete model instance must belong to exactly one role. Con
 
 ## Implementation testing
 
-Use `import { Cases } from 'fudokit/testing'` to bind a conformance projection, drive TypeScript implementations, validate histories and work with portable v1 artifacts. `fudokit/testing` exports only the `Cases` namespace. See [Test an implementation](/docs/testing), [Portable artifacts](/docs/artifacts) and [Implementation suite verdicts](/docs/results#implementation-suite-verdicts).
+Use `import { Cases } from 'fudokit/testing'` to bind a conformance projection, drive TypeScript implementations, validate histories and work with portable v1 artifacts. `Cases` is the only runtime export. Type-only exports also let TypeScript emit declarations for helpers that import an already-bound suite. See [Test an implementation](/docs/testing), [Portable artifacts](/docs/artifacts) and [Implementation suite verdicts](/docs/results#implementation-suite-verdicts).
 
 Bind a projection once with `const ctx = Cases.for(projection)`, then call `const suite = ctx.driver(adapter)` to bind a driver without opening a session:
 
