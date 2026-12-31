@@ -21,7 +21,7 @@ import { typed } from './verification/traces.ts';
 
 export type { Driver, Generation, Validation, History, Scenario, ModelReport };
 // Keep inferred suites nameable when the projection is imported from a separate model file.
-export type { Conformance, Instance };
+export type { Conformance, Instance, ResolvedBounds, RunOptions };
 export type { Domain, FieldOutput } from './Schema.ts';
 export type { Json, Path } from './canonical.ts';
 export type { Evidence, Loop, QueryObservation, Step } from './Checker.ts';
@@ -325,7 +325,7 @@ async function run<I extends Instance>(args: [] | [I], options: Options<I> & Ope
   }
 }
 
-// Capture the selection before model construction or any asynchronous checker calls.
+// Copy the case list or generation limits before asynchronous work. Preflight decodes each source.
 function select(options: Operation): { cases: ReadonlyArray<Source> } | { bounds: ResolvedBounds } {
   if (options.kind === 'validate') {
     return { cases: [options.scenario] };
@@ -333,8 +333,10 @@ function select(options: Operation): { cases: ReadonlyArray<Source> } | { bounds
   if (options.cases === undefined) {
     return { bounds: bounds(options) };
   }
+  if (options.kind === 'generate') {
+    throw new InputError([{ path: ['cases'], message: 'Generation does not accept replay inputs' }]);
+  }
   if (
-    options.kind === 'generate' ||
     !Array.isArray(options.cases) ||
     !options.cases.length ||
     options.maxCommands !== undefined ||
@@ -366,9 +368,9 @@ type Generate<P extends Conformance> = RunOptions & Adapter<P> & Plan<P>;
 
 export interface Suite<I extends Instance, P extends Conformance> {
   /** Generate bounded scenarios or execute exactly the supplied inputs. */
-  check(options: Run<P>, ...args: InstanceArgs<I, P>): Promise<Report<I>>;
+  readonly check: (options: Run<P>, ...args: InstanceArgs<I, P>) => Promise<Report<I>>;
   /** Require a pass. The exception retains the report without rerunning the checker. */
-  assert(options: Run<P>, ...args: InstanceArgs<I, P>): Promise<void>;
+  readonly assert: (options: Run<P>, ...args: InstanceArgs<I, P>) => Promise<void>;
 }
 
 export interface Projected<I extends Instance, P extends Conformance> {

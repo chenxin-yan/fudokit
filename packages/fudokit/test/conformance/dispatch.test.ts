@@ -47,7 +47,7 @@ conformance('method dispatch', (_, checker) => {
     const setup = vi.fn<Cases.Driver<typeof projection>['setup']>();
     const suite = switches.driver({ ...capabilities, setup });
     const result = await suite.check({ checker, maxCommands: 1 }, await Spec.build(OtherSwitch()));
-    expect(result._tag).toBe('InvalidInput');
+    expect(result).toMatchObject({ _tag: 'InvalidInput', queries: { model: 0 } });
     expect(setup).not.toHaveBeenCalled();
   });
 

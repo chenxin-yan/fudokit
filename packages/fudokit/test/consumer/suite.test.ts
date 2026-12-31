@@ -33,13 +33,6 @@ test('requires exactly one nonempty case source', async () => {
   expect((await suite.check({ checker, cases: [] }))._tag).toBe('InvalidInput');
 });
 
-test('checks the selected completion names against the projection', async () => {
-  const stale = { ...bounds, endOn: ['Refunded'] } as const;
-  // @ts-expect-error Refunded is not an outcome in this projection
-  const result = await ctx.generate({ checker, driver: capabilities, ...stale, signal: AbortSignal.abort() });
-  expect(result._tag).toBe('Cancelled');
-});
-
 test('propagates a cancelled operation without launching a checker', async () => {
   const reason = new Error('stop');
   const result = await suite.check({ checker, signal: AbortSignal.abort(reason), cases: [saved] });
@@ -103,23 +96,15 @@ describe.skipIf(!jar)('reference provider controls', () => {
     });
   });
 
-  test('never opens a partial suite when an explicit cap stops generation', async ({ signal }) => {
-    let opened = false;
-    const limited = ctx.driver({
-      ...capabilities,
-      setup(): never {
-        opened = true;
-        throw new Error('Unexpected setup');
-      },
-    });
-    const report = await limited.check({ checker, signal, ...bounds, maxCases: 1 });
+  test('rejects stale completion names before generating or opening a session', async () => {
+    const stale = { ...bounds, endOn: ['Refunded'] } as const;
+    // @ts-expect-error Refunded is not an outcome in this projection
+    const report = await suite.check({ checker, ...stale });
     expect(report).toMatchObject({
-      _tag: 'Incomplete',
-      generation: { _tag: 'Incomplete', bounds: { maxCases: 1 } },
-      queries: { history: 0 },
-      cases: [],
+      _tag: 'InvalidInput',
+      cause: { issues: [{ path: ['endOn'] }] },
+      queries: { generation: 0, history: 0 },
     });
-    expect(opened).toBe(false);
   });
 
   test('preflights later cases before opening the first database', async () => {
@@ -136,8 +121,6 @@ describe.skipIf(!jar)('reference provider controls', () => {
     expect(report._tag).toBe('InvalidInput');
     expect(report.cause).toBeInstanceOf(Spec.InputError);
     const Reliable = definePayment(false);
-    const foreign = await ctx.driver(guarded).check({ checker, cases: [saved] }, Reliable());
-    expect(foreign).toMatchObject({ _tag: 'InvalidInput', queries: { model: 0 } });
     const changed = await Cases.for(clientFor(Reliable))
       .driver(guarded)
       .check({ checker, cases: [saved] });

@@ -95,6 +95,8 @@ it('keeps checker and source selection local to a run', async () => {
   await fixed.generate({ ...options, driver: { revision: '1' } });
   // @ts-expect-error An explicit checker is required, even on replay.
   await fixedSuite.check({ cases: [scenario] });
+  // @ts-expect-error Standalone generation also checks completion names.
+  await fixed.generate({ ...generate, endOn: ['Unset'] });
   // @ts-expect-error Generation needs an explicit depth.
   await fixedSuite.assert({ checker, maxCases: 1 });
   // @ts-expect-error Only modeled outcomes can end a generated case.
