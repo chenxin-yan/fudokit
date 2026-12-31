@@ -373,6 +373,8 @@ For Go, Python, Java, or any other runtime, split generation and validation in T
 4. Have that runner execute the steps and emit a `history/1` JSON document.
 5. Call `ctx.validate({ checker, driver: capabilities, scenario, history })` (with `instance` as the second argument if parameterized) in TypeScript to check the observed history against the model.
 
+Generation and individual history checks do not enforce suite-wide control coverage. If a control has a required aim, verify that at least one matched history records that control firing and its aimed outcome on the same attempt. Generated runs through `ctx.external` do this for you.
+
 See [Portable artifacts](/docs/artifacts) for the exact `scenario/1` and `history/1` wire schemas, and the standalone [payment interchange fixture](https://github.com/chenxin-yan/fudokit/blob/main/packages/fudokit/test/fixtures/payment/README.md) for a minimal Rust binary that consumes `scenario/1` on `stdin` and writes `history/1` on `stdout` without the `fudokit` crate.
 
 ## Bridge protocol and security boundary

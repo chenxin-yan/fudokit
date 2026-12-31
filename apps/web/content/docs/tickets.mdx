@@ -163,12 +163,14 @@ test('cinema checkout never oversells', async ({ signal }) => {
 Ordinary fix-and-rerun needs no saved files. When you want to isolate a single failing sequence — for example while debugging or before rerunning the full suite — replace the assertion inside the test with this code. On the broken implementation the second call reproduces the failure without generating the other cases:
 
 ```ts
-const report = await checkout.check({ checker, maxCommands: 4 });
-const failure = report.cases.find(c => c.status === 'Mismatch');
-
-if (failure) {
-  // Replay only the failing sequence without regenerating cases (queries.generation === 0).
-  await checkout.assert({ checker, cases: [failure.scenario] });
+const report = await checkout.check({ checker, maxCommands: 4, signal });
+if (report._tag !== 'Passed') {
+  const failure = report.cases.find(c => c.status === 'Mismatch');
+  if (failure) {
+    await checkout.assert({ checker, signal, cases: [failure.scenario] });
+  }
+  // A passing replay must not turn the original failure into a pass.
+  throw new Cases.CaseError(report);
 }
 ```
 
