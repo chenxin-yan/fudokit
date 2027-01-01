@@ -1,6 +1,6 @@
 import { Schema, Spec } from 'fudokit';
 import { TlaTs } from 'fudokit/checker';
-import { HistoryCheckError, ModelCheckError, validate } from 'fudokit/testing';
+import { CaseError, HistoryCheckError, ModelCheckError, validate } from 'fudokit/testing';
 import { expect, it } from 'vite-plus/test';
 
 import recorded from '../fixtures/payment/history.json' with { type: 'json' };
@@ -75,6 +75,8 @@ it.each(['observation 1', 'request 2'])('retains only completed searches when %s
   }
   expect(report.cause.cause).toBe(failure);
   expect(report.cause.message).toContain(target);
+  expect(JSON.stringify(report.cause)).not.toContain('partial');
+  expect(new CaseError(report).message).toBe(`Case 1 of 1 (supplied): Error: Failed to check ${target}`);
   expect(report.cause.partial).toMatchObject({
     full: { _tag: 'Passed' },
     diagnostics,

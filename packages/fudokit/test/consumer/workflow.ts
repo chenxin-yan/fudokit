@@ -93,7 +93,9 @@ export function workflow(checker: Checker) {
       },
     });
     expect(report.cause).toBeInstanceOf(Spec.InputError);
-    expect(new CaseError(report).message).toMatch(/case 2.*commits.*observation 2.*outside the observed domain/u);
+    expect(new CaseError(report).message).toMatch(
+      /Case 2 of 3 \(supplied\).*commits.*observation 2.*outside the observed domain.*1 case not attempted/su,
+    );
 
     const history = report.cases[0]?.history;
     if (!history) {
@@ -112,7 +114,7 @@ export function workflow(checker: Checker) {
     });
     expect(invalid.cause).toBeInstanceOf(Spec.InputError);
     const message = new CaseError(invalid).message;
-    expect(message).toMatch(/case 1.*receipt.*observation 0/u);
+    expect(message).toMatch(/Case 1 of 1.*receipt.*observation 0/u);
     expect(message).not.toContain('private');
 
     const mismatch = await validate(Payment(), {
@@ -122,7 +124,9 @@ export function workflow(checker: Checker) {
       history: { ...history, initial: { ...history.initial, commits: 1, receipt: 'r1' } },
     });
     const error = new CaseError(mismatch);
-    expect(error.message).toBe('Case 1: initial state mismatch at observation 0. Sequence: Pay [dropReply] → Pay');
+    expect(error.message).toBe(
+      'Case 1 of 1 (supplied): initial state mismatch at observation 0.\nSequence: Pay [dropReply] → Pay',
+    );
     expect(error.report.cases[0]?.validation).toMatchObject({
       _tag: 'Mismatch',
       index: 0,
@@ -140,7 +144,11 @@ export function workflow(checker: Checker) {
     }
     expect(failure.validation).toMatchObject({ index: 1 });
     const error = new CaseError(report);
-    expect(error.message).toBe('Case 2: Pay mismatch at observation 1. Sequence: Pay [afterMutation] → Pay');
+    expect(error.message).toBe(
+      'Case 2 of 4 (generated): Pay mismatch at observation 1. Reported outcome: Interrupted.\n' +
+        'Sequence: Pay [afterMutation] → Pay\n2 cases not attempted.\n' +
+        'Scope: maxCommands=2, maxCases=8, endOn=[Respond].',
+    );
     expect(error.report).toBe(report);
     expect(inspect(error, { depth: null })).not.toMatch(/payload|commits/u);
     expect(error.toJSON()).toEqual({ name: 'CaseError', message: error.message });
@@ -175,7 +183,8 @@ export function workflow(checker: Checker) {
     const changed = await check(Payment(), { ...options, signal, driver: inconsistent, cases });
     expect(changed.cases[0]?.validation).toMatchObject({ _tag: 'Mismatch', index: 2 });
     expect(new CaseError(changed).message).toBe(
-      'Case 1: Pay mismatch at observation 2. Sequence: Pay [afterMutation] → Pay',
+      'Case 1 of 1 (supplied): Pay mismatch at observation 2. Reported outcome: Respond.\n' +
+        'Sequence: Pay [afterMutation] → Pay',
     );
     const fixed = await check(Payment(), { ...options, signal, cases });
     expect(fixed._tag).toBe('Passed');

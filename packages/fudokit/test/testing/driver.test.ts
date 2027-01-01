@@ -1,9 +1,11 @@
+import { inspect } from 'node:util';
+
 import { expect, expectTypeOf, it, vi } from 'vite-plus/test';
 
 import { Schema, Spec } from '../../src/index.ts';
 import type { Driver, RuntimeDriver } from '../../src/testing/driver.ts';
 import { execute } from '../../src/testing/driver.ts';
-import { mismatch } from '../../src/testing/mismatch.ts';
+import { caseDiagnostic, mismatch } from '../../src/testing/mismatch.ts';
 import type { Prepared } from '../../src/testing/types.ts';
 import { scenarioId } from '../../src/testing/wire.ts';
 
@@ -53,9 +55,25 @@ it('names the failed command and distinguishes labels from sequence separators',
     { command: { name: 'Send → Retry', payload: 'private' }, control: 'delay]\n' },
     { command: { name: 'Confirm' }, control: null },
   ];
-  expect(mismatch(1, { ...scenario, steps }, 2)).toBe(
-    String.raw`Case 1: Confirm mismatch at observation 2. Sequence: "Send → Retry" ["delay]\n"] → Confirm`,
+  expect(mismatch({ ...scenario, steps }, 2, 'ok\n')).toBe(
+    String.raw`Confirm mismatch at observation 2. Reported outcome: "ok\n".
+Sequence: "Send → Retry" ["delay]\n"] → Confirm`,
   );
+});
+
+it('does not attribute an earlier unavailable request to a later failure', () => {
+  const message = caseDiagnostic(
+    {
+      _tag: 'Error',
+      gaps: ['Case 1, request 2 unavailable on observed branch'],
+      cases: [
+        { status: 'Unavailable', scenario },
+        { status: 'Error', scenario },
+      ],
+    },
+    'Driver failed',
+  );
+  expect(message).toBe('Case 2 of 2 (supplied): Driver failed');
 });
 
 async function run(setup: RuntimeDriver['setup'], signal = new AbortController().signal) {
@@ -279,7 +297,7 @@ it.each(['threw', 'rejected'])('retains application and secondary teardown error
   });
   opened.close.mockRejectedValue(cleanup);
   await expect(run(() => opened)).rejects.toMatchObject({
-    message: expect.stringContaining(mode),
+    message: expect.stringContaining(`${mode}; session close also failed`),
     cause: application,
     pending: { attempt: 1, control: 'delay', calls: 1 },
     cleanup: { cause: cleanup },
@@ -292,10 +310,14 @@ it('fails on cleanup alone and still retains the complete record', async () => {
   const opened = session();
   const cleanup = new Error('busy');
   opened.close.mockRejectedValue(cleanup);
-  await expect(run(() => opened)).rejects.toMatchObject({
+  const result = run(() => opened);
+  await expect(result).rejects.toMatchObject({
     cause: cleanup,
     attempts: [{ attempt: 1 }, { attempt: 2 }],
   });
+  const rejection = await result.catch((error: unknown) => error);
+  expect(inspect(rejection, { depth: null })).not.toMatch(/payload|observed|initial/u);
+  expect(JSON.stringify(rejection)).not.toMatch(/payload|observed|initial/u);
   expect(opened.close).toHaveBeenCalledOnce();
 });
 
@@ -309,6 +331,7 @@ it.each([-1, 2_147_483_648])('stops before the next command on an invalid count 
   await expect(result).rejects.toMatchObject({
     issues: [{ path: ['attempts', 0, 'observed', 'count'] }],
     cause: expect.any(Spec.InputError),
+    message: expect.stringContaining('session close also failed'),
     initial: { count: 0 },
     attempts: [],
     pending: { attempt: 1, control: 'delay', calls: 1 },

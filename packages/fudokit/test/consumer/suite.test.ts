@@ -143,6 +143,7 @@ describe.skipIf(!jar)('reference provider controls', () => {
     await Promise.all([
       expect(assert(Payment(), { ...options, checker: timeout, cases: [saved, saved] })).rejects.toMatchObject({
         name: 'CaseError',
+        message: expect.stringContaining('history check timed out'),
         report: { _tag: 'Inconclusive', cases: [{ status: 'Inconclusive' }, { status: 'Unattempted' }] },
       }),
       assert(Payment(), { ...options, cases: [saved] }),

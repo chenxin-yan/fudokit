@@ -97,6 +97,11 @@ export class QueryError<P> extends CheckerError {
     const detail = cause instanceof CheckerError ? ': ' + cause.message : '';
     super({ message: `Failed to check ${query}${detail}` }, { cause });
     this.partial = partial;
+    Object.defineProperty(this, 'partial', { enumerable: false });
+  }
+
+  toJSON() {
+    return { name: this.name, message: this.message };
   }
 }
 

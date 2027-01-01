@@ -199,19 +199,27 @@ export async function execute(
     }
   }
 
-  if (failure instanceof ObservationError && !signal.aborted) {
-    throw Object.assign(failure, { initial, attempts, pending, cleanup });
-  }
   const primary = failure ?? cleanup ?? (signal.aborted && initial ? new Error('Case cancelled') : undefined);
   if (primary) {
-    throw Object.assign(new Error(primary.message, { cause: signal.aborted ? signal.reason : primary.cause }), {
-      _tag: 'DriverError',
-      initial,
-      attempts,
-      pending,
-      failure,
-      cleanup,
+    const error =
+      failure instanceof ObservationError && !signal.aborted
+        ? failure
+        : Object.assign(new Error(primary.message, { cause: signal.aborted ? signal.reason : primary.cause }), {
+            _tag: 'DriverError',
+          });
+    if (failure && cleanup) {
+      error.message += '; session close also failed';
+    }
+    // Keep partial history available for inspection, not in console or test-runner diagnostics.
+    Object.defineProperties(error, {
+      initial: { value: initial },
+      attempts: { value: attempts },
+      pending: { value: pending },
+      failure: { value: error === failure ? undefined : failure },
+      cleanup: { value: cleanup },
+      toJSON: { value: () => ({ name: error.name, message: error.message }) },
     });
+    throw error;
   }
   signal.throwIfAborted();
   if (!initial) {

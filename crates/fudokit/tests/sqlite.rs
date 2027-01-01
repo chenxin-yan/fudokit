@@ -169,6 +169,13 @@ async fn reproduce_the_same_failure_and_verify_the_fix() -> Result<()> {
     assert_eq!(replay.queries.generation, 0);
     assert_eq!(replay.cases[0].index, Some(1));
     assert_eq!(replay.verdict, Verdict::Mismatch);
+    assert_eq!(
+        replay.message.as_deref(),
+        Some(concat!(
+            "Case 1 of 1 (supplied): Pay mismatch at observation 1. ",
+            "Reported outcome: Interrupted.\nSequence: Pay [afterMutation] → Pay"
+        ))
+    );
     let fixed = runner.replay::<Payments<true>>(&failed.scenario).await?;
     assert_eq!(fixed.queries.generation, 0);
     assert_eq!(counts(&fixed.executions[0]), [0, 1]);
@@ -176,7 +183,11 @@ async fn reproduce_the_same_failure_and_verify_the_fix() -> Result<()> {
     let error = report.ensure_passed().unwrap_err();
     assert_eq!(
         error.to_string(),
-        "Mismatch: Case 2: Pay mismatch at observation 1. Sequence: Pay [afterMutation] → Pay"
+        concat!(
+            "Mismatch: Case 2 of 4 (generated): Pay mismatch at observation 1. ",
+            "Reported outcome: Interrupted.\nSequence: Pay [afterMutation] → Pay\n",
+            "2 cases not attempted.\nScope: maxCommands=2, maxCases=8, endOn=[Respond]."
+        )
     );
     fixed.ensure_passed()
 }

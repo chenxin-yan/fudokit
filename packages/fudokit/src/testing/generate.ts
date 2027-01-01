@@ -185,7 +185,10 @@ export async function generateCases(
   const exhausted = searches.at(-1)?._tag === 'Passed';
   const truncated = seen.size > bounds.maxCases;
   if (truncated) {
-    gaps.push('More distinct input sequences than maxCases');
+    gaps.push(
+      `Found at least ${seen.size} distinct input sequences, exceeding maxCases=${bounds.maxCases}. ` +
+        'No cases ran. Increase maxCases or narrow the search with maxCommands or endOn.',
+    );
   } else if (!exhausted) {
     gaps.push('Generation search stopped before completion');
   } else if (!seen.size) {
