@@ -49,16 +49,4 @@ const checker = Tlc.checker({ jar: '/absolute/path/to/tla2tools.jar' });
 
 Alternatively, set `TLA2TOOLS_JAR` and call `Tlc.checker()`. The `java` option overrides `TLC_JAVA`, which defaults to `java` on `PATH`. Explicit options take precedence over the environment when you create the checker. Relative paths resolve from the working directory when a query starts.
 
-When upgrading from 0.1.0, specify the path even if the JAR is beside your script. The provider records the SHA-256 of the bytes it runs and the version reported by TLC. A missing path, JVM startup failure or incompatible result is a [checker error](/docs/results#rejected-calls), not a failed property.
-
-### FudoKit 0.1.0
-
-The older SDK accepts only the December 16, 2026 build. To recover it, extract the JAR from the TLA+ project's [versioned archive](https://open-vsx.org/extension/tlaplus/vscode-ide/2026.12.160236) in an empty directory using JDK 21:
-
-```sh
-curl -fLsS https://open-vsx.org/api/tlaplus/vscode-ide/2026.12.160236/file/tlaplus.vscode-ide-2026.12.160236.vsix -o tools.vsix
-jar xf tools.vsix extension/tools/tla2tools.jar
-cp extension/tools/tla2tools.jar ./tla2tools.jar
-```
-
-For that version, set `TLA2TOOLS_JAR` to the absolute path of the extracted JAR. The 0.1.0 provider verifies its SHA-256 before execution.
+Specify the path even if the JAR is beside your script. The provider records the SHA-256 of the bytes it runs and the version reported by TLC. A missing path, JVM startup failure or incompatible result is a [checker error](/docs/results#rejected-calls), not a failed property.

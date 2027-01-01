@@ -41,4 +41,4 @@ Expect `Violation`: the counter reaches `0 → 3 → 6 → 9 → 12`. Change `ad
 
 To use [official TLC](https://fudokit.com/docs/tlc#official-tlc-reference-checker), supply a trusted JAR through `TLA2TOOLS_JAR` or `Tlc.checker({ jar })` and install Java 21. Both providers default to 30 seconds per query and never switch engines automatically.
 
-[Handbook](https://fudokit.com/docs) · [SQLite example](https://fudokit.com/docs/testing) · [Issues](https://github.com/chenxin-yan/fudokit/issues)
+[Test a ticket checkout](https://fudokit.com/docs/tickets) · [Handbook](https://fudokit.com/docs) · [SQLite example](https://fudokit.com/docs/testing) · [Issues](https://github.com/chenxin-yan/fudokit/issues)

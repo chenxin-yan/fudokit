@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 
-// Excerpts from tickets.ts. The guide includes the order actions and driver setup.
+// Excerpts from tickets.test.ts. The guide includes the order actions and driver setup.
 const model = `const Cinema = Spec.define('Cinema', {
   state: ticketState,
   rules: ({ sold, pending }) => [
@@ -20,10 +20,12 @@ function buy(qty: number) {
   return sold !== before;
 }`;
 
-const test = `const report = await Cases.check(
-  Cinema(),
-  { ...options, generate: bounds }
-);`;
+const test = `const checkout = Cases.for(boxOffice)
+  .driver(driver);
+
+await checkout.assert({
+  checker, maxCommands: 4, signal,
+});`;
 
 function Snippet({ code, result }: { code: string; result?: string }) {
   return (

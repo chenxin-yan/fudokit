@@ -136,6 +136,6 @@ Use your existing test runner. Start each case with a fresh $50 order and an unu
 
 In each case, assert **one discount and a $40 total**. In the third case, the first update changes one row and the second changes none. Check that the handler treats zero updated rows as no new discount. The flag alone can't distinguish one discount from two.
 
-To drive an implementation from a checked model instead of writing scenarios by hand, declare a conformance boundary with `Spec.project` ([Commands and observations](/docs/commands)) and run `Cases.assert` from `fudokit/testing` ([Test an implementation](/docs/testing), or [Rust adapter](/docs/rust) for Rust services). `fudokit/testing` executes one request at a time per case, so exercising the third case above still requires synchronizing the two concurrent requests inside your test or driver.
+To drive an implementation from a checked model instead of writing scenarios by hand, declare a conformance boundary with `Spec.project` ([Commands and observations](/docs/commands)), bind a driver with `Cases.for(projection).driver(adapter)` from `fudokit/testing` and call `.assert(...)` ([Test an implementation](/docs/testing), or [Rust adapter](/docs/rust) for Rust services). `fudokit/testing` executes one request at a time per case, so exercising the third case above still requires synchronizing the two concurrent requests inside your test or driver.
 
 [Keep the model check in your tests](/docs/assertions) or [run a checkout test with generated orders](/docs/tickets).
