@@ -7,8 +7,43 @@ const guest = Cases.for(Guest);
 
 const pause = { command: 'Reserve', attempts: [1] } as const;
 export function bind<T extends { pause: typeof pause }>(controls: T) {
-  return guest.driver({ ...reservations, controls, supportedControls: ['pause'] });
+  return guest.driver({
+    ...reservations,
+    controls,
+    supportedControls: ['pause'],
+    setup() {
+      const session = reservations.setup();
+      return {
+        ...session,
+        commands: {
+          ...session.commands,
+          Confirm(ctx) {
+            expectTypeOf(ctx.control).toEqualTypeOf<null>();
+            return session.commands.Confirm(ctx);
+          },
+        },
+      };
+    },
+  });
 }
+
+export function bindNumbered<T extends { 1: typeof pause }>(controls: T) {
+  return guest.driver({ ...reservations, controls, supportedControls: ['1'] });
+}
+
+// A shared adapter can support either configuration, but not an undeclared name.
+declare const configured: { pause: typeof pause } | typeof reservations.controls;
+guest.driver({ ...reservations, controls: configured, supportedControls: ['pause', 'delay'] });
+// Either branch can carry extra keys. Don't rule out a control based on only one branch.
+type SharedSession = Cases.SessionOf<typeof Guest, typeof configured, 'pause' | 'delay'>;
+expectTypeOf<SharedSession['commands']['Confirm']>().parameter(0).toEqualTypeOf<Cases.Context<'pause' | 'delay'>>();
+
+guest.driver({
+  ...reservations,
+  controls: configured,
+  // @ts-expect-error Neither configuration declares this control.
+  supportedControls: ['typo'],
+});
 
 declare const optional: { pause?: typeof pause };
 // Optional controls and numeric keys still belong to a particular command.
