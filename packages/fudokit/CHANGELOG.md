@@ -1,5 +1,23 @@
 # fudokit
 
+## 0.2.0
+
+### Minor Changes
+
+- [#105](https://github.com/chenxin-yan/fudokit/pull/105) [`65fc6c8`](https://github.com/chenxin-yan/fudokit/commit/65fc6c835195d4531f7642dcad933613f2d3672e) Thanks [@chenxin-yan](https://github.com/chenxin-yan)! - The named `Cases` namespace replaces the free testing functions. Bind an implementation with `Cases.for(projection).driver(adapter)`. Call `.assert({ checker, maxCommands })` for a bounded suite or `.check({ checker, cases })` for selected inputs. A generated suite that exceeds the default 32-case limit stops before setup. Supply a matching instance as the second argument for parameterized models.
+  
+  Use `Cases.SessionOf` to check setup results. The same projection context also supports generation, history validation and external adapters without a JavaScript session.
+
+- [#94](https://github.com/chenxin-yan/fudokit/pull/94) [`795546d`](https://github.com/chenxin-yan/fudokit/commit/795546dd8f461092e9557b9da63c66e42b9906c6) Thanks [@chenxin-yan](https://github.com/chenxin-yan)! - Start with TLA-ts: install `tla@0.0.24` and pass `TlaTs.checker()`. Checker selection remains explicit.
+  
+  For official TLC, supply a trusted JAR with `Tlc.checker({ jar })` or `TLA2TOOLS_JAR`. FudoKit no longer searches for `./tla2tools.jar` or enforces one JAR digest. Verify your JAR before use. For replay, use `evidence.checker.sha256` and the reported `version` instead of the removed `release` field.
+
+### Patch Changes
+
+- [#104](https://github.com/chenxin-yan/fudokit/pull/104) [`e575538`](https://github.com/chenxin-yan/fudokit/commit/e575538978f4699ab388f2b208dc903651b75895) Thanks [@chenxin-yan](https://github.com/chenxin-yan)! - Show where a scenario failed, the reported outcome, how many cases were not attempted and the effective generation bounds. TypeScript and Rust receive the same mismatch details without printing payloads or observations. When the case budget is too small, explain how to adjust it.
+
+- [#107](https://github.com/chenxin-yan/fudokit/pull/107) [`8f1062e`](https://github.com/chenxin-yan/fudokit/commit/8f1062e8f9435c5514e5d3ef08ec3992a938bde5) Thanks [@chenxin-yan](https://github.com/chenxin-yan)! - When binding a driver, TypeScript checks literal supported control names against the declared controls and narrows each handler's `context.control` to the controls it can receive or `null`. Dynamic lists still use `string | null`.
+
 ## 0.1.0
 
 ### Minor Changes
