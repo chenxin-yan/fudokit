@@ -49,22 +49,19 @@ type Handler<C, Reply, Name extends string> = C extends { payload: infer Payload
 
 export type ControlsOf<P extends Conformance> = Readonly<Record<string, Intervention<P>>>;
 
-// Wire keys are strings even when written as numeric properties in the adapter.
-type CommandsByControl<T extends Readonly<Record<string, Control>>> = {
-  [N in keyof T as `${N & (string | number)}`]-?: NonNullable<T[N]>['command'];
-};
+// Remap guaranteed keys to wire strings, then include keys unique to each branch of a union.
+type ControlNames<T> =
+  | keyof { [N in keyof T as `${N & (string | number)}`]: T[N] }
+  | (T extends unknown ? `${keyof T & (string | number)}` : never);
 
-// A control can reach a handler only if preflight finds it in both the support list and the command's controls.
-// A widened support list cannot rule out keys hidden by a structural type.
+// Filter each supported name against its own command. A dynamic support list stays broad.
 type ControlFor<T extends Readonly<Record<string, Control>>, S extends string, K extends string> = string extends S
   ? string
-  : S extends keyof CommandsByControl<T>
-    ? K & CommandsByControl<T>[S] extends never
+  : S extends unknown
+    ? K & NonNullable<T[S]>['command'] extends never
       ? never
       : S
-    : S;
-
-type ControlNames<T> = (keyof T & string) | (T extends unknown ? `${keyof T & (string | number)}` : never);
+    : never;
 
 type Handlers<P extends Conformance, T extends ControlsOf<P>, S extends string> = {
   readonly [C in Command<P> as C['name']]: Handler<C, Reply<P, C['name']>, ControlFor<T, S, C['name']>>;
@@ -90,7 +87,7 @@ export type Driver<
 > = CapabilitiesOf<P> & {
   readonly controls?: T;
   readonly supportedControls?: ReadonlyArray<S> &
-    (string extends S ? unknown : ReadonlyArray<ControlNames<NoInfer<T>>>);
+    (string extends S ? unknown : ReadonlyArray<NoInfer<ControlNames<T>>>);
   readonly setup: (options: { readonly signal: AbortSignal }) => Result<SessionOf<P, NoInfer<T>, NoInfer<S>>>;
 };
 
