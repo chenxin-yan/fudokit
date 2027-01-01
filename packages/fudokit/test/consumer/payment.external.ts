@@ -1,12 +1,11 @@
 import { Tlc } from 'fudokit/checker';
-import { external } from 'fudokit/testing';
+import { Cases } from 'fudokit/testing';
 
-import { bounds, capabilities, Client, Payment } from './payment.ts';
+import { bounds, capabilities, Client } from './payment.ts';
 
-export default external(Payment(), {
-  projection: Client,
+export default Cases.for(Client).external({
   driver: capabilities,
-  generate: bounds,
+  ...bounds,
   checker: Tlc.checker(),
   timeoutMs: 30_000,
 });

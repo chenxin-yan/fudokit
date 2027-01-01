@@ -3,17 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { Driver } from 'fudokit/testing';
+import type { Cases } from 'fudokit/testing';
 
 import { billing } from './billing.ts';
 import type { Handler, Receipt } from './billing.ts';
 import { capabilities } from './payment.ts';
 import type { Client } from './payment.ts';
 
-export function sqlitePayments(handler: Handler): Driver<typeof Client> {
+export function sqlitePayments(handler: Handler): Cases.Driver<typeof Client> {
   return {
     ...capabilities,
-    setup() {
+    setup(): Cases.SessionOf<typeof Client> {
       const dir = mkdtempSync(join(tmpdir(), 'payment-'));
       const file = join(dir, 'payments.sqlite');
       let db: DatabaseSync;

@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { Tlc } from 'fudokit/checker';
-import { parse, validate } from 'fudokit/testing';
+import { Cases } from 'fudokit/testing';
 import { describe, expect, it } from 'vite-plus/test';
 
 import recorded from '../fixtures/payment/history.json' with { type: 'json' };
 import paymentSuite from './payment.external.ts';
-import { capabilities, Client, Payment } from './payment.ts';
+import { capabilities, Client } from './payment.ts';
 
 const scenario = readFileSync(new URL('../fixtures/payment/scenario.json', import.meta.url), 'utf8');
 const history = JSON.stringify(recorded);
@@ -23,7 +23,7 @@ function exchange(input: string) {
   if (!fixture) {
     throw new Error('Missing payment fixture');
   }
-  // Keep process failures outside Cases.validate and let it decode the original bytes.
+  // Keep process failures outside validation and let it decode the original bytes.
   return execFileSync(fixture, { input, stdio: 'pipe', timeout: 5000 });
 }
 
@@ -47,7 +47,7 @@ it('gives the Rust caller the checker configuration error without a private trac
   child.stdin.write('{"format":"run/1","replay":false}\n');
   const [code] = await once(child, 'close');
   expect(code).toBe(0);
-  expect(parse(output)).toMatchObject({
+  expect(Cases.parse(output)).toMatchObject({
     format: 'report/1',
     verdict: 'Error',
     message: expect.stringContaining('TLA2TOOLS_JAR'),
@@ -57,10 +57,10 @@ it('gives the Rust caller the checker configuration error without a private trac
 });
 
 describe.skipIf(!fixture)('Stage A: Rust input boundary', () => {
-  const input = JSON.stringify(parse(scenario));
+  const input = JSON.stringify(Cases.parse(scenario));
 
   it('binds ordered attempts to the saved input', () => {
-    expect(parse(exchange(scenario))).toMatchObject({
+    expect(Cases.parse(exchange(scenario))).toMatchObject({
       scenarioId: recorded.scenarioId,
       attempts: [
         { attempt: 1, fired: 'dropReply', outcome: 'LostReply' },
@@ -92,8 +92,9 @@ describe.skipIf(!fixture)('Stage A: Rust input boundary', () => {
 const jar = process.env.TLA2TOOLS_JAR;
 describe.skipIf(!jar)('payment interchange', () => {
   const checker = Tlc.checker();
-  const options = { checker, projection: Client, driver: capabilities };
-  const validateSaved = (data: string | Uint8Array) => validate(Payment(), { ...options, scenario, history: data });
+  const ctx = Cases.for(Client);
+  const validateSaved = (history: string | Uint8Array) =>
+    ctx.validate({ checker, driver: capabilities, scenario, history });
 
   it('does not exchange a scenario if asynchronous preflight fails', async () => {
     const reason = new Error('rejected by the external adapter');

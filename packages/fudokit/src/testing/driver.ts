@@ -56,8 +56,11 @@ export type CapabilitiesOf<P extends Conformance> = Pick<Capabilities, 'revision
   Inputs<P> & {
     readonly controls?: Readonly<Record<string, Intervention<P>>>;
   };
+/** Annotate setup's return type to locate errors at the offending handler or observation. */
+export type SessionOf<P extends Conformance> = Session<Handlers<P>, Observation<P>>;
+
 export type Driver<P extends Conformance> = CapabilitiesOf<P> & {
-  readonly setup: (options: { readonly signal: AbortSignal }) => Result<Session<Handlers<P>, Observation<P>>>;
+  readonly setup: (options: { readonly signal: AbortSignal }) => Result<SessionOf<P>>;
 };
 
 export interface RuntimeDriver {

@@ -16,6 +16,7 @@ mkdir -p "$consumer"/{consumer,fixtures/payment,node_modules/fudokit}
 cp test/consumer/{billing,payment,reservation,sqlite,workflow,workflow.tlc.test,workflow.tla-ts.test}.ts "$consumer/consumer/"
 cp test/consumer/rules.test.ts "$consumer/rules.ts"
 cp test/consumer/testing.test-d.ts "$consumer/testing.ts"
+cp test/consumer/{cases,forward}.test-d.ts "$consumer/"
 cp test/fixtures/payment/scenario.json "$consumer/fixtures/payment/"
 
 # Smoke-test the exact archive before installing any dev tools.
@@ -48,8 +49,8 @@ pnpm --filter fudokit deploy --optional --ignore-scripts --frozen-lockfile "$con
     ./node_modules/.bin/tsc --ignoreConfig --noEmit --strict --allowImportingTsExtensions --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" consumer/*.ts
     # Exported rule and testing helpers must be nameable outside the package, and readable by a second consumer.
     # Keep imports from one public entry point from masking a missing type export in another.
-    for fixture in rules testing; do
-      ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --declaration --emitDeclarationOnly "$fixture.ts"
+    for fixture in rules testing cases.test-d forward.test-d; do
+      ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --declaration --emitDeclarationOnly --allowImportingTsExtensions "$fixture.ts"
       ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --noEmit "$fixture.d.ts"
     done
   done

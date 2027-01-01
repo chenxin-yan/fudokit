@@ -286,6 +286,18 @@ function classify(built: Built, commands: ReadonlyMap<string, Validator | undefi
   }
 }
 
+// Store the resolver, not an instance. Each implicit run starts from the definition again.
+const resolvers = new WeakMap<object, (args: ReadonlyArray<Instance>) => Instance>();
+
+export function resolveInstance<I extends Instance>(projection: Conformance<I>, args: [] | [I]): I;
+export function resolveInstance(projection: Conformance, args: ReadonlyArray<Instance>): Instance {
+  const resolve = resolvers.get(projection);
+  if (!resolve) {
+    return invalid('projection', 'Expected a conformance projection from Spec.project');
+  }
+  return resolve(args);
+}
+
 /** Select a test boundary without changing the model or granting access to private state. */
 export function project<
   N extends string,
@@ -352,7 +364,7 @@ export function project<N extends string, M extends Meta, I extends Validator | 
     invalid('observations', 'Duplicate observation');
   }
 
-  return async (...args: [] | [Instance<N, M>]) => {
+  function resolve(args: ReadonlyArray<Instance>) {
     if (args.length > 1) {
       invalid('projection', 'Expected a single specification instance');
     }
@@ -363,7 +375,11 @@ export function project<N extends string, M extends Meta, I extends Validator | 
         'Expected an instance of this specification; pass inputs to the specification, not the projection',
       );
     }
-    const built = await build(instance);
+    return instance;
+  }
+
+  const bind = async (...args: [] | [Instance<N, M>]) => {
+    const built = await build(resolve(args));
     for (const name of commands.keys()) {
       if (!hasRootAction(built, name)) {
         invalid('commands.' + name, 'Action is not available at the model boundary');
@@ -393,4 +409,8 @@ export function project<N extends string, M extends Meta, I extends Validator | 
     const payloads = [...commands.keys()].filter(name => commands.get(name) !== undefined);
     return { ...decoders, ...roles, fields: new Map(fields), payloads: Object.freeze(payloads) };
   };
+  if (roles) {
+    resolvers.set(bind, resolve);
+  }
+  return bind;
 }
