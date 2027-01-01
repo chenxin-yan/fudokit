@@ -5,11 +5,11 @@ import { ObservationError, readObservation, scenarioId } from './wire.ts';
 
 type Result<T> = T | Promise<T>;
 
-export interface Context {
+export interface Context<Name extends string = string> {
   readonly signal: AbortSignal;
   /** One-based position in this case, not a per-command counter. */
   readonly attempt: number;
-  readonly control: string | null;
+  readonly control: Name | null;
   /** Call at the actual injection point, not when selecting the control. */
   readonly fired: () => void;
 }
@@ -39,28 +39,56 @@ type Intervention<P extends Conformance> = Omit<Control, 'command' | 'aim'> &
     [K in Names<P>]: {
       readonly command: K;
       /** In generated runs, a required control must reach its aim on a verified attempt with that control. */
-      readonly aim?: Reply<P, K>;
+      readonly aim?: Reply<P, K> | undefined;
     };
   }[Names<P>];
 
-type Handler<C, Reply> = C extends { payload: infer Payload }
-  ? (payload: Payload, context: Context) => Result<Reply>
-  : (context: Context) => Result<Reply>;
+type Handler<C, Reply, Name extends string> = C extends { payload: infer Payload }
+  ? (payload: Payload, context: Context<Name>) => Result<Reply>
+  : (context: Context<Name>) => Result<Reply>;
 
-type Handlers<P extends Conformance> = {
-  readonly [C in Command<P> as C['name']]: Handler<C, Reply<P, C['name']>>;
+export type ControlsOf<P extends Conformance> = Readonly<Record<string, Intervention<P>>>;
+
+// Remap guaranteed keys to wire strings, then include keys unique to each branch of a union.
+type ControlNames<T> =
+  | keyof { [N in keyof T as `${N & (string | number)}`]: T[N] }
+  | (T extends unknown ? `${keyof T & (string | number)}` : never);
+
+// Filter each supported name against its own command. A dynamic support list stays broad.
+type ControlFor<T extends Readonly<Record<string, Control>>, S extends string, K extends string> = string extends S
+  ? string
+  : S extends unknown
+    ? K & NonNullable<T[S]>['command'] extends never
+      ? never
+      : S
+    : never;
+
+type Handlers<P extends Conformance, T extends ControlsOf<P>, S extends string> = {
+  readonly [C in Command<P> as C['name']]: Handler<C, Reply<P, C['name']>, ControlFor<T, S, C['name']>>;
 };
 
-/** Setup owns partial acquisitions. Once it succeeds, we await in-flight work and close exactly once. */
 export type CapabilitiesOf<P extends Conformance> = Pick<Capabilities, 'revision' | 'supportedControls'> &
   Inputs<P> & {
-    readonly controls?: Readonly<Record<string, Intervention<P>>>;
+    readonly controls?: ControlsOf<P>;
   };
-/** Annotate setup's return type to locate errors at the offending handler or observation. */
-export type SessionOf<P extends Conformance> = Session<Handlers<P>, Observation<P>>;
 
-export type Driver<P extends Conformance> = CapabilitiesOf<P> & {
-  readonly setup: (options: { readonly signal: AbortSignal }) => Result<SessionOf<P>>;
+/** Annotate setup's return type to locate errors at the offending handler or observation. */
+export type SessionOf<
+  P extends Conformance,
+  T extends ControlsOf<P> = ControlsOf<P>,
+  S extends string = string,
+> = Session<Handlers<P, T, S>, Observation<P>>;
+
+/** Setup owns partial acquisitions. Once it succeeds, we await in-flight work and close exactly once. */
+export type Driver<
+  P extends Conformance,
+  T extends ControlsOf<P> = ControlsOf<P>,
+  S extends string = string,
+> = CapabilitiesOf<P> & {
+  readonly controls?: T;
+  readonly supportedControls?: ReadonlyArray<S> &
+    (string extends S ? unknown : ReadonlyArray<NoInfer<ControlNames<T>>>);
+  readonly setup: (options: { readonly signal: AbortSignal }) => Result<SessionOf<P, NoInfer<T>, NoInfer<S>>>;
 };
 
 export interface RuntimeDriver {

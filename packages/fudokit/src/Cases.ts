@@ -6,7 +6,7 @@ import type { Boundary, Conformance, Outcomes } from './model/projection.ts';
 import { InputError } from './Schema.ts';
 import type { Report as ModelReport } from './Spec.ts';
 import { execute } from './testing/driver.ts';
-import type { Driver, RuntimeDriver, CapabilitiesOf, Outcome } from './testing/driver.ts';
+import type { Driver, RuntimeDriver, CapabilitiesOf, ControlsOf, Outcome } from './testing/driver.ts';
 import { generateCases } from './testing/generate.ts';
 import type { Generation } from './testing/generate.ts';
 import { validateHistory } from './testing/history.ts';
@@ -361,7 +361,9 @@ function bounds({ maxCommands, maxCases = 32, endOn }: Bounds): ResolvedBounds {
   return { maxCommands, maxCases, endOn: Object.freeze(Array.from<string>(endOn)) };
 }
 
-type InstanceArgs<I, P extends Conformance> = [] extends Parameters<P> ? [] | [instance: I] : [instance: I];
+type InstanceArgs<I, P extends Conformance> = [P] extends [() => Promise<Boundary>]
+  ? [] | [instance: I]
+  : [instance: I];
 type Run<P extends Conformance> = RunOptions & Select<P>;
 type Adapter<P extends Conformance> = { readonly driver: CapabilitiesOf<P> };
 type Generate<P extends Conformance> = RunOptions & Adapter<P> & Plan<P>;
@@ -375,7 +377,9 @@ export interface Suite<I extends Instance, P extends Conformance> {
 
 export interface Projected<I extends Instance, P extends Conformance> {
   /** Connect an implementation without opening a session. */
-  driver(driver: Driver<P>): Suite<I, P>;
+  driver<const T extends ControlsOf<P> = Record<never, never>, const S extends string = string>(
+    driver: Driver<P, T, S>,
+  ): Suite<I, P>;
   /** Derive portable inputs without opening application resources. */
   generate(options: Generate<P>, ...args: InstanceArgs<I, P>): Promise<Report<I>>;
   /** Check a supplied history without running the application. */

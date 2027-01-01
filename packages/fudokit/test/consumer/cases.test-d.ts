@@ -19,6 +19,9 @@ const mapping = {
 } as const;
 const Client = Spec.project(Switch, mapping);
 const fixed = Cases.for(Spec.project(Fixed, mapping));
+const NoInput = Spec.define('Switch', { state, rules: handles => rules(handles) });
+declare const choose: boolean;
+const either = Cases.for(choose ? Client : Spec.project(NoInput, mapping));
 const driver = { revision: '1', inputs: { Set: ['on'] } } as const satisfies Cases.CapabilitiesOf<typeof Client>;
 const adapter: Cases.Driver<typeof Client> = {
   ...driver,
@@ -40,6 +43,12 @@ const adapter: Cases.Driver<typeof Client> = {
 // A downstream adapter package must be able to emit and re-import all these inferred types.
 export const ctx = Cases.for(Client);
 export const suite = ctx.driver(adapter);
+export const withControl = (required?: boolean) =>
+  ctx.driver({
+    ...adapter,
+    controls: { slow: { command: 'Set', attempts: [1], required } },
+    supportedControls: ['slow'],
+  });
 export const fixedSuite = fixed.driver(adapter);
 export const run = (checker: Checker) => fixedSuite.check({ checker, maxCommands: 1 });
 export const external = (checker: Checker) => ctx.external({ checker, driver, maxCommands: 1 }, Switch(false));
@@ -68,6 +77,9 @@ it('requires an instance or snapshot only for a parameterized projection', async
   await fixed.generate(generate);
   await fixed.validate(validate);
   fixed.external(generate, await Spec.build(Fixed()));
+
+  // @ts-expect-error Both projections must allow omission, even when the instances have the same type.
+  await either.generate(generate);
 
   // @ts-expect-error A parameterized suite cannot invent an input.
   await suite.check(options);

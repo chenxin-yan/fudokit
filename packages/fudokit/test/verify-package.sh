@@ -51,7 +51,10 @@ pnpm --filter fudokit deploy --optional --ignore-scripts --frozen-lockfile "$con
     # Keep imports from one public entry point from masking a missing type export in another.
     for fixture in rules testing cases.test-d forward.test-d; do
       ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --declaration --emitDeclarationOnly --allowImportingTsExtensions "$fixture.ts"
-      ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$exact" --noEmit "$fixture.d.ts"
+      # An adapter and its consumer can use different optional-property settings.
+      for reader in true false; do
+        ./node_modules/.bin/tsc --ignoreConfig --strict --module nodenext --types node --target esnext --exactOptionalPropertyTypes "$reader" --noEmit "$fixture.d.ts"
+      done
     done
   done
   # Runtime discovery must collect the suite without launching the JVM.
